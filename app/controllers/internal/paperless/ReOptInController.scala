@@ -21,7 +21,7 @@ import cats.data.Validated.{ Invalid, Valid }
 import cats.instances.list.*
 import cats.syntax.apply.*
 import config.AppConfig
-import connectors.{ EntityResolverConnector, OptInPage, PreferencesConnector, TermsAccepted, TermsAndConditionsUpdate }
+import connectors.{ OptInPage, PreferencesConnector, TermsAccepted, TermsAndConditionsUpdate }
 import controllers.auth.{ AuthenticatedRequest, WithAuthRetrievals }
 import controllers.internal.*
 import controllers.internal.EmailOptInJourney.AccountDetails
@@ -44,7 +44,6 @@ import scala.concurrent.{ ExecutionContext, Future }
 import scala.util.Success
 
 class ReOptInController @Inject() (
-  val entityResolverConnector: EntityResolverConnector,
   val preferencesConnector: PreferencesConnector,
   val precheckService: PreCheckService,
   val authConnector: AuthConnector,

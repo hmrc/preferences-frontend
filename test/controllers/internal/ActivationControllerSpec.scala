@@ -19,29 +19,33 @@ package controllers.internal
 import _root_.connectors.*
 import controllers.AuthRetrievalsSetup
 import helpers.TestFixtures
+import model.VerifyStatus.NotFound
 import model.{ HostContext, Language, Survey, SurveyType }
 import org.jsoup.Jsoup
 import org.mockito.ArgumentMatchers.{ eq as is, * }
 import org.mockito.Mockito.*
+import org.scalactic.source.Position
 import org.scalatest.BeforeAndAfterEach
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatestplus.mockito.MockitoSugar
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
 import play.api.Application
+import play.api.http.Status.NOT_FOUND
 import play.api.inject.*
 import play.api.inject.guice.GuiceApplicationBuilder
-import play.api.mvc.Results.Ok
+import play.api.libs.json.Json
 import play.api.mvc.*
+import play.api.mvc.Results.{ Ok, Status }
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.*
 import uk.gov.hmrc.auth.core.authorise.Predicate
-import uk.gov.hmrc.auth.core.retrieve.{ LoginTimes, Name, Retrieval, ~ }
+import uk.gov.hmrc.auth.core.retrieve.Retrieval
 import uk.gov.hmrc.http.HeaderCarrier
 
+import java.time.Instant
 import java.time.temporal.ChronoUnit
-import java.time.{ Instant, ZoneOffset, ZonedDateTime }
 import scala.concurrent.{ ExecutionContext, Future }
 
 class ActivationControllerSpec
@@ -80,7 +84,31 @@ class ActivationControllerSpec
     reset(mockPreferencesConnector)
   }
 
-  "The Activation with an AuthContext" should {
+  "preferences" should {
+
+    def callPreferences(maybePreferencesResponse: Option[PreferenceResponse]) = {
+
+      when(mockPreferencesConnector.getPreferences()(any[HeaderCarrier], any[ExecutionContext]))
+        .thenReturn(Future.successful(maybePreferencesResponse))
+
+      controller.preferences()(request)
+    }
+
+    "return 404 when the preference is not found" in {
+      val eventualResult = callPreferences(None)
+      status(eventualResult) mustBe NOT_FOUND
+    }
+
+    "return the preference response when found" in {
+      val preferenceResponse = PreferenceResponse(termsAndConditions = Map.empty, email = None)
+      val eventualResult = callPreferences(Some(preferenceResponse))
+
+      status(eventualResult) mustBe OK
+      contentAsJson(eventualResult) mustBe Json.toJson(preferenceResponse)
+    }
+  }
+
+  "activate - The Activation with an AuthContext" should {
     "store the current user's language stored in the journey cookie when there is no language setting in preferences and" should {
       "return a json body with optedIn set to true if preference is found and opted-in and no alreadyOptedInUrl is present" in {
         val email = EmailPreference("test@test.com", isVerified = false, hasBounces = false, mailboxFull = false, None)
@@ -400,4 +428,5 @@ class ActivationControllerSpec
       )
     }
   }
+
 }

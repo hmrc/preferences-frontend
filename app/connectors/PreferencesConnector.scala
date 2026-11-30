@@ -60,7 +60,6 @@ class PreferencesConnector @Inject() (
       .execute[Option[PreferenceResponse]]
       .recover {
         case response: UpstreamErrorResponse if response.statusCode == GONE => None
-        case _: NotFoundException                                           => None
       }
   }
 
@@ -205,7 +204,7 @@ class PreferencesConnector @Inject() (
     )
   }
 
-  private[connectors] def responseToEmailVerificationLinkStatus(
+  private def responseToEmailVerificationLinkStatus(
     response: Future[HttpResponse]
   )(implicit ec: ExecutionContext): Future[EmailVerificationLinkResponse] =
     response

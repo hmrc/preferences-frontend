@@ -16,7 +16,7 @@
 
 package controllers.internal.paperless
 
-import connectors.{ EntityResolverConnector, OptInPage, PreferenceFound, PreferenceNotFound, PreferencesConnector, PreferencesCreated, PreferencesFailure, PreferencesStatus, TermsAccepted, TermsAndConditionsUpdate, TermsType }
+import connectors.{ OptInPage, PreferenceFound, PreferenceNotFound, PreferencesConnector, PreferencesCreated, PreferencesFailure, PreferencesStatus, TermsAccepted, TermsAndConditionsUpdate, TermsType }
 import controllers.PageIdentifier.{ OptInConfirmation, OptInMail, OptOutConfirmation, PageIdentifier }
 import controllers.{ EMPTY_STRING, LayoutProvider, REGIME_ITSA }
 import controllers.auth.AuthenticatedRequest
@@ -44,7 +44,6 @@ trait PaperlessCommon extends I18nSupport {
   implicit val ec: ExecutionContext
   val auditConnector: AuditConnector
   val configuration: Configuration
-  val entityResolverConnector: EntityResolverConnector
   val saPrintingPreference: views.html.sa.prefs.sa_printing_preference
   val precheckService: PreCheckService
   val preferencesConnector: PreferencesConnector

@@ -16,7 +16,7 @@
 
 package controllers.internal.paperless
 
-import connectors.{ EmailPreference, EntityResolverConnector, PreferenceNotFound, PreferenceResponse, PreferenceStatus, PreferencesConnector, PreferencesCreated, TermsAndConditionsUpdate }
+import connectors.{ EmailPreference, PreferenceNotFound, PreferenceResponse, PreferenceStatus, PreferencesConnector, PreferencesCreated, TermsAndConditionsUpdate }
 import controllers.internal.{ CohortCurrent, OptInCohort }
 import model.{ HostContext, Language }
 import org.jsoup.Jsoup
@@ -48,7 +48,6 @@ class ChoosePaperlessControllerSpecTC
   override def assignedCohort: OptInCohort = CohortCurrent.ipage
 
   val mockAuditConnector = mock[AuditConnector]
-  val mockEntityResolverConnector = mock[EntityResolverConnector]
   val mockPreferencesConnector = mock[PreferencesConnector]
   val mockAuthConnector = mock[AuthConnector]
   val emailAddressValidation = mock[EmailAddressValidation]
@@ -59,7 +58,6 @@ class ChoosePaperlessControllerSpecTC
       .overrides(
         bind[AuthConnector].toInstance(mockAuthConnector),
         bind[AuditConnector].toInstance(mockAuditConnector),
-        bind[EntityResolverConnector].toInstance(mockEntityResolverConnector),
         bind[PreferencesConnector].toInstance(mockPreferencesConnector),
         bind[EmailAddressValidation].toInstance(emailAddressValidation)
       )
@@ -71,7 +69,6 @@ class ChoosePaperlessControllerSpecTC
   override def beforeEach(): Unit = {
     reset(mockAuditConnector)
     reset(mockAuthConnector)
-    reset(mockEntityResolverConnector)
     reset(mockPreferencesConnector)
     reset(emailAddressValidation)
 

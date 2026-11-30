@@ -17,7 +17,7 @@
 package controllers.internal.paperless
 
 import config.AppConfig
-import connectors.{ EntityResolverConnector, OptInPage, PreferencesConnector, TermsAccepted, TermsAndConditionsUpdate }
+import connectors.{ OptInPage, PreferencesConnector, TermsAccepted, TermsAndConditionsUpdate }
 import controllers.PageIdentifier.{ OptInConfirmation, OptInMail }
 import controllers.auth.{ AuthenticatedRequest, WithAuthRetrievals }
 import controllers.internal.*
@@ -39,7 +39,6 @@ import javax.inject.Inject
 import scala.concurrent.{ ExecutionContext, Future }
 
 class OptInController @Inject() (
-  val entityResolverConnector: EntityResolverConnector,
   val preferencesConnector: PreferencesConnector,
   val authConnector: AuthConnector,
   val auditConnector: AuditConnector,
