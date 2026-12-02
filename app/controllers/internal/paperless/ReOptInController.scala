@@ -21,13 +21,14 @@ import cats.data.Validated.{ Invalid, Valid }
 import cats.instances.list.*
 import cats.syntax.apply.*
 import config.AppConfig
-import connectors.{ OptInPage, PreferencesConnector, TermsAccepted, TermsAndConditionsUpdate }
+import connectors.PreferencesConnector
+import connectors.*
 import controllers.auth.{ AuthenticatedRequest, WithAuthRetrievals }
 import controllers.internal.*
 import controllers.internal.EmailOptInJourney.AccountDetails
 import controllers.internal.PaperlessChoice.OptedOut
 import controllers.{ LayoutProvider, internal }
-import model.{ HostContext, Language, ReOptInModifiedJourney, SurveyType }
+import model.*
 import play.api.Configuration
 import play.api.data.{ Form, FormBinding }
 import play.api.i18n.I18nSupport

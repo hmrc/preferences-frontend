@@ -294,7 +294,7 @@ class ChoosePaperlessController @Inject() (
               )
       )
 
-  def displayOptOutConfirmation(digital: Boolean, hostContext: model.HostContext): Action[AnyContent] =
+  def displayOptOutConfirmation(digital: Boolean, hostContext: HostContext): Action[AnyContent] =
     Action.async { implicit request =>
       withAuthenticatedRequest { implicit authRequest: AuthenticatedRequest[?] => _ =>
         implicit val hostContextImpl: HostContext = hostContext
@@ -328,9 +328,8 @@ class ChoosePaperlessController @Inject() (
         if (cohort.pageType == PageType.ReOptInPage)
           if (!digital && !hostContext.isItsa)
             Future.successful(Redirect(routes.SurveyController.displayReOptInDeclinedSurveyForm(hostContext)))
-          else {
+          else
             getReturnResult
-          }
         else if (hostContext.survey && !hostContext.isItsa)
           Future.successful(Redirect(routes.SurveyController.displayOptinDeclinedSurveyForm(hostContext)))
         else

@@ -29,10 +29,12 @@ import org.scalatest.concurrent.ScalaFutures
 import org.scalatestplus.mockito.MockitoSugar.mock
 import org.scalatestplus.play.PlaySpec
 import play.api.Configuration
+import play.api.http.HeaderNames
 import play.api.http.Status.{ BAD_REQUEST, CONFLICT, CREATED, NOT_FOUND, NO_CONTENT, OK }
 import play.api.libs.json.{ JsValue, Json }
 import play.api.test.Helpers.*
 import uk.gov.hmrc.domain.SaUtr
+import uk.gov.hmrc.http.UpstreamErrorResponse.Upstream4xxResponse
 import uk.gov.hmrc.http.client.{ HttpClientV2, RequestBuilder }
 import uk.gov.hmrc.http.{ BadRequestException, HeaderCarrier, HttpResponse, UpstreamErrorResponse }
 import utils.TestData.{ EMPTY_STRING, TEST_EMAIL_VALUE, TEST_LOCAL_DATE, TEST_TIME_INSTANT }
@@ -40,7 +42,7 @@ import utils.TestData.{ EMPTY_STRING, TEST_EMAIL_VALUE, TEST_LOCAL_DATE, TEST_TI
 import java.net.{ URI, URL }
 import java.time.{ Instant, LocalDate }
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.{ ExecutionContext, Future }
 
 class PreferencesConnectorSpec extends PlaySpec with ScalaFutures with BeforeAndAfterEach {
 

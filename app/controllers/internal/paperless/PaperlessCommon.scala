@@ -16,18 +16,19 @@
 
 package controllers.internal.paperless
 
-import connectors.{ OptInPage, PreferenceFound, PreferenceNotFound, PreferencesConnector, PreferencesCreated, PreferencesFailure, PreferencesStatus, TermsAccepted, TermsAndConditionsUpdate, TermsType }
+import connectors.PreferencesConnector
+import connectors.*
 import controllers.PageIdentifier.{ OptInConfirmation, OptInMail, OptOutConfirmation, PageIdentifier }
-import controllers.{ EMPTY_STRING, LayoutProvider, REGIME_ITSA }
 import controllers.auth.AuthenticatedRequest
-import controllers.internal.EmailOptInJourney.{ AccountDetails, Journey }
 import controllers.internal.*
-import model.{ BounceEmailJourney, ConflictJourney, EmailVerificationJourney, Encrypted, HostContext, JourneyDC, JourneyTypeDC, Language, PageType, ReOptInJourney, ReOptInModifiedJourney, SurveyType }
+import controllers.internal.EmailOptInJourney.{ AccountDetails, Journey }
+import controllers.{ EMPTY_STRING, LayoutProvider, REGIME_ITSA }
+import model.*
 import play.api.Configuration
 import play.api.data.Form
 import play.api.i18n.I18nSupport
-import play.api.mvc.{ Call, Result }
 import play.api.mvc.Results.{ BadRequest, Redirect }
+import play.api.mvc.{ Call, Result }
 import service.PreCheckService
 import uk.gov.hmrc.emailaddress.EmailAddress
 import uk.gov.hmrc.http.HeaderCarrier
@@ -238,7 +239,7 @@ trait PaperlessCommon extends I18nSupport {
     }
 
   private val transactionNameOf: Map[JourneyTypeDC, String] = {
-    import JourneyTypeDC._
+    import JourneyTypeDC.*
     Map(
       SilentRedirect    -> "Silent redirect user journey",
       OptIn             -> "Show print preferences",

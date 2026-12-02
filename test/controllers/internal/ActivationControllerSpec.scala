@@ -17,26 +17,23 @@
 package controllers.internal
 
 import _root_.connectors.*
+import _root_.model.{ HostContext, Language, Survey, SurveyType }
 import controllers.AuthRetrievalsSetup
 import helpers.TestFixtures
-import model.VerifyStatus.NotFound
-import model.{ HostContext, Language, Survey, SurveyType }
 import org.jsoup.Jsoup
 import org.mockito.ArgumentMatchers.{ eq as is, * }
 import org.mockito.Mockito.*
-import org.scalactic.source.Position
 import org.scalatest.BeforeAndAfterEach
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatestplus.mockito.MockitoSugar
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
 import play.api.Application
-import play.api.http.Status.NOT_FOUND
 import play.api.inject.*
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.json.Json
 import play.api.mvc.*
-import play.api.mvc.Results.{ Ok, Status }
+import play.api.mvc.Results.Ok
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.*

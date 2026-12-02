@@ -16,19 +16,18 @@
 
 package connectors
 
+import _root_.model.VerifyStatus.{ AlreadyVerified, AlreadyVerifiedLinks }
+import _root_.model.*
 import config.ServicesCircuitBreaker
-import model.VerifyStatus.{ AlreadyVerified, AlreadyVerifiedLinks }
-import model.{ EmailVerification, HostContext, ReturnLink }
-import play.api.http.HeaderNames
-import play.api.http.Status.{ BAD_REQUEST, CONFLICT, CREATED, GONE, NOT_FOUND, OK, PRECONDITION_FAILED, UNAUTHORIZED }
-import play.api.libs.json.{ JsValue, Json }
+import play.api.http.Status.*
+import play.api.libs.json.Json
 import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
 import play.api.{ Configuration, Logging }
 import uk.gov.hmrc.domain.{ Nino, SaUtr, TaxIdentifier }
-import uk.gov.hmrc.http.UpstreamErrorResponse.Upstream4xxResponse
-import uk.gov.hmrc.http.{ BadRequestException, HeaderCarrier, HttpReads, HttpResponse, NotFoundException, UpstreamErrorResponse }
 import uk.gov.hmrc.http.HttpReads.Implicits.*
+import uk.gov.hmrc.http.UpstreamErrorResponse.Upstream4xxResponse
 import uk.gov.hmrc.http.client.HttpClientV2
+import uk.gov.hmrc.http.{ BadRequestException, HeaderCarrier, HttpReads, HttpResponse, NotFoundException, UpstreamErrorResponse }
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 
 import java.net.{ URI, URL }

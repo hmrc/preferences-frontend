@@ -17,7 +17,8 @@
 package controllers.internal.paperless
 
 import _root_.connectors.*
-import controllers.internal.*
+import controllers.internal.{ AndroidReOptInPage13, CYSConfirmPage47, CohortCurrent, IPage57, ReOptInPage10, ReOptInPage54 }
+import controllers.internal.paperless
 import helpers.TestFixtures
 import model.*
 import org.jsoup.Jsoup
@@ -39,9 +40,9 @@ import play.api.mvc.{ AnyContentAsEmpty, AnyContentAsFormUrlEncoded, Result }
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import service.PreCheckService
-import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.auth.core.authorise.Predicate
 import uk.gov.hmrc.auth.core.retrieve.Retrieval
+import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.emailaddress.{ EmailAddress, EmailAddressValidation }
 import uk.gov.hmrc.http.{ HeaderCarrier, HttpResponse }
 import uk.gov.hmrc.play.audit.http.connector.AuditConnector
@@ -49,7 +50,6 @@ import uk.gov.hmrc.play.audit.model.{ EventTypes, MergedDataEvent }
 import utils.TestData.EMPTY_STRING
 
 import scala.concurrent.{ ExecutionContext, Future }
-import ExecutionContext.Implicits.global
 
 class ChoosePaperlessControllerSpec
     extends PlaySpec with MockitoSugar with BeforeAndAfterEach with GuiceOneAppPerSuite
@@ -112,7 +112,6 @@ class ChoosePaperlessControllerSpec
       redirectLocation(eventualResult) mustBe Some(
         "/paperless/choose/57?returnUrl=VYBxyuFWQBQZAGpe5tSgmw%3D%3D&returnLinkText=VYBxyuFWQBQZAGpe5tSgmw%3D%3D"
       )
-
     }
   }
 
@@ -1154,7 +1153,7 @@ class ChoosePaperlessControllerSpec
       status(eventualResult) must be(SEE_OTHER)
 
       redirectLocation(eventualResult) mustBe Some(
-        routes.SurveyController.displayReOptInDeclinedSurveyForm(context).url
+        controllers.internal.routes.SurveyController.displayReOptInDeclinedSurveyForm(context).url
       )
     }
 
@@ -1171,7 +1170,7 @@ class ChoosePaperlessControllerSpec
       status(eventualResult) must be(SEE_OTHER)
 
       redirectLocation(eventualResult) mustBe Some(
-        routes.SurveyController.displayReOptInDeclinedSurveyForm(context).url
+        controllers.internal.routes.SurveyController.displayReOptInDeclinedSurveyForm(context).url
       )
     }
 
@@ -1193,7 +1192,7 @@ class ChoosePaperlessControllerSpec
       status(eventualResult) must be(SEE_OTHER)
 
       redirectLocation(eventualResult) mustBe Some(
-        routes.SurveyController.displayReOptInDeclinedSurveyForm(context).url
+        controllers.internal.routes.SurveyController.displayReOptInDeclinedSurveyForm(context).url
       )
     }
 
@@ -1279,7 +1278,7 @@ class ChoosePaperlessControllerSpec
       status(eventualResult) must be(SEE_OTHER)
 
       redirectLocation(eventualResult) mustBe Some(
-        routes.SurveyController.displayOptinDeclinedSurveyForm(context).url
+        controllers.internal.routes.SurveyController.displayOptinDeclinedSurveyForm(context).url
       )
     }
   }
