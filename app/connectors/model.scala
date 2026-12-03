@@ -16,9 +16,11 @@
 
 package connectors
 
-import model.{ StatusName, Survey }
+import controllers.internal.OptInCohort
+import model.{ PageType, StatusName, Survey, SurveyType }
+
 import java.time.{ Instant, LocalDate }
-import play.api.libs.json._
+import play.api.libs.json.*
 
 sealed trait EmailVerificationLinkResponse
 case object Validated extends EmailVerificationLinkResponse
@@ -234,3 +236,113 @@ object ValidateEmail {
 }
 
 case class ValidateEmail(token: String)
+
+case class Email(email: String)
+
+object Email {
+  implicit val readsEmail: Reads[Email] = Json.reads[Email]
+}
+
+sealed case class TermsAndConditionsUpdate(
+  generic: Option[TermsAccepted],
+  email: Option[String],
+  returnUrl: Option[String] = None,
+  returnText: Option[String] = None,
+  language: Option[Language],
+  journey: Option[String] = None
+)
+
+object TermsAndConditionsUpdate {
+  def from(
+    terms: (TermsType, TermsAccepted),
+    email: Option[String],
+    language: Some[Language],
+    journey: Option[String] = None
+  ): TermsAndConditionsUpdate =
+    terms match {
+      case (GenericTerms, accepted) =>
+        new TermsAndConditionsUpdate(Some(accepted), email, None, None, language, journey) {}
+    }
+  def fromLanguage(language: Some[Language]): TermsAndConditionsUpdate =
+    new TermsAndConditionsUpdate(None, None, None, None, language) {}
+
+  import play.api.libs.functional.syntax._
+  implicit val writes: Writes[TermsAndConditionsUpdate] = (
+    (JsPath \ "generic").write[Option[TermsAccepted]] and
+      (JsPath \ "email").write[Option[String]] and
+      (JsPath \ "returnUrl").write[Option[String]] and
+      (JsPath \ "returnText").write[Option[String]] and
+      (JsPath \ "language").write[Option[Language]] and
+      (JsPath \ "journey").write[Option[String]]
+  )(t => Tuple.fromProductTyped[TermsAndConditionsUpdate](t))
+}
+
+case class TermsAccepted(accepted: Boolean, optInPage: Option[OptInPage] = None, surveyType: Option[SurveyType] = None)
+
+object TermsAccepted {
+  implicit val format: OFormat[TermsAccepted] = Json.format[TermsAccepted]
+}
+
+sealed trait TermsType
+
+case object GenericTerms extends TermsType
+
+sealed trait PreferencesStatus
+
+case object PreferencesExists extends PreferencesStatus
+
+case object PreferencesCreated extends PreferencesStatus
+
+case object PreferencesFailure extends PreferencesStatus
+
+case class OptInPage private (version: Version, cohort: OptInCohort, pageType: PageType)
+
+object OptInPage {
+  implicit val optInPageWrites: Writes[OptInPage] = Json.writes[OptInPage]
+  def from(cohort: OptInCohort): OptInPage =
+    OptInPage(Version(cohort.majorVersion, cohort.minorVersion), cohort, cohort.pageType)
+
+  import play.api.libs.functional.syntax._
+  implicit val optInPageReads: Reads[OptInPage] = ((__ \ "version").read[Version] and
+    Reads[OptInCohort](j =>
+      (__ \ "cohort").asSingleJson(j) match {
+        case JsDefined(value) =>
+          value
+            .validate[Int]
+            .flatMap(v =>
+              OptInCohort
+                .fromId(v)
+                .fold[JsResult[OptInCohort]](
+                  JsError(Seq(JsPath -> Seq(JsonValidationError(s"invalid cohort number $value"))))
+                )(c => JsSuccess(c))
+            )
+        case _: JsUndefined => JsError(Seq(JsPath -> Seq(JsonValidationError("missing cohort"))))
+      }
+    )
+    and
+    (__ \ "pageType").read[PageType])((ver, cohort, pageType) =>
+    if (ver.major == cohort.majorVersion && ver.minor == cohort.minorVersion && cohort.pageType == pageType)
+      OptInPage(ver, cohort, pageType)
+    else
+      throw new IllegalArgumentException("Invalid constructor arguments")
+  )
+  implicit val optInPageFormat: Format[OptInPage] = Format(optInPageReads, optInPageWrites)
+}
+
+trait PreferenceStatus
+case class PreferenceFound(
+  accepted: Boolean,
+  email: Option[EmailPreference],
+  updatedAt: Option[Instant] = None,
+  majorVersion: Option[Int] = None,
+  paperless: Option[Boolean],
+  surveys: Option[List[Survey]] = None
+) extends PreferenceStatus
+case class PreferenceNotFound(email: Option[EmailPreference]) extends PreferenceStatus
+case class MultiplePreferenceFound() extends PreferenceStatus
+
+case class Version(major: Int, minor: Int)
+
+object Version {
+  implicit val versionFormat: OFormat[Version] = Json.format[Version]
+}

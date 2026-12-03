@@ -18,7 +18,8 @@ package connectors
 
 import connectors.StatusNameResponse.Alright
 import model.Language.English
-import model.{ HostContext, Language }
+import model.VerifyStatus.NotFound
+import model.{ EmailVerification, HostContext, Language }
 import org.mockito.ArgumentMatchers
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{ reset, times, verify, when }
@@ -221,6 +222,46 @@ class PreferencesConnectorSpec extends PlaySpec with ScalaFutures with BeforeAnd
         preferencesConnector.updateEmailValidationStatusUnsecured("30e37a43-f316-4f1e-a410-2f466290d087").futureValue
       }
     }
+
+    "return ValidationExpired when api call returns 412" in {
+      val jsonBody = Json.obj(
+        "returnLinkText" -> "someText",
+        "returnUrl"      -> "someUrl"
+      )
+
+      when(mockHttpClient.put(any[URL])(any[HeaderCarrier])).thenReturn(mockRequestBuilder)
+      when(mockRequestBuilder.withBody(any[JsValue])(using any(), any(), any())).thenReturn(mockRequestBuilder)
+      when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](using any, any))
+        .thenReturn(
+          Future.successful(
+            Left(UpstreamErrorResponse(s"Response body: ${Json.prettyPrint(jsonBody)}", PRECONDITION_FAILED))
+          )
+        )
+
+      val preferencesConnector = new PreferencesConnector(config, mockHttpClient)
+
+      val response =
+        preferencesConnector.updateEmailValidationStatusUnsecured("30e37a43-f316-4f1e-a410-2f466290d087").futureValue
+
+      response mustBe ValidationErrorWithReturn("someText", "someUrl")
+    }
+
+    "return Validated when api call returns 200 and verifyStatus is not AlreadyVerified or AlreadyVerifiedLinks" in {
+      val jsonBody = Json.toJson(EmailVerification(NotFound, "", None, None))
+
+      when(mockHttpClient.put(any[URL])(any[HeaderCarrier])).thenReturn(mockRequestBuilder)
+      when(mockRequestBuilder.withBody(any[JsValue])(using any(), any(), any())).thenReturn(mockRequestBuilder)
+      when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](using any, any))
+        .thenReturn(Future.successful(Right(HttpResponse(OK, jsonBody.toString()))))
+
+      val preferencesConnector = new PreferencesConnector(config, mockHttpClient)
+
+      val response =
+        preferencesConnector.updateEmailValidationStatusUnsecured("30e37a43-f316-4f1e-a410-2f466290d087").futureValue
+
+      response mustBe Validated
+    }
+
   }
 
   "updateEmailValidationStatusUnsecured v2" should {

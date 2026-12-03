@@ -17,7 +17,7 @@
 package controllers.internal.paperless
 
 import config.AppConfig
-import connectors.{ EntityResolverConnector, PreferencesConnector }
+import connectors.PreferencesConnector
 import controllers.LayoutProvider
 import controllers.auth.{ AuthenticatedRequest, WithAuthRetrievals }
 import controllers.internal.{ LanguageHelper, OptInCohortCalculator }
@@ -40,7 +40,6 @@ import javax.inject.Inject
 import scala.concurrent.{ ExecutionContext, Future }
 
 class EmailController @Inject() (
-  val entityResolverConnector: EntityResolverConnector,
   val preferencesConnector: PreferencesConnector,
   val precheckService: PreCheckService,
   val authConnector: AuthConnector,

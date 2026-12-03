@@ -17,7 +17,8 @@
 package controllers.internal.paperless
 
 import _root_.connectors.*
-import controllers.internal.{ CohortCurrent, paperless }
+import controllers.internal.{ AndroidReOptInPage13, CYSConfirmPage47, CohortCurrent, IPage57, ReOptInPage10, ReOptInPage54 }
+import controllers.internal.paperless
 import helpers.TestFixtures
 import model.*
 import org.jsoup.Jsoup
@@ -104,6 +105,16 @@ class ChoosePaperlessControllerSpec
   val optInController = app.injector.instanceOf[OptInController]
   val emailController = app.injector.instanceOf[EmailController]
 
+  "redirectToDisplayFormWithCohort" should {
+    "redirect to createRedirectToDisplayFormWithCohort" in {
+      val eventualResult = controller.redirectToDisplayFormWithCohort(None, HostContext("", ""))(request)
+      status(eventualResult) mustBe 303
+      redirectLocation(eventualResult) mustBe Some(
+        "/paperless/choose/57?returnUrl=VYBxyuFWQBQZAGpe5tSgmw%3D%3D&returnLinkText=VYBxyuFWQBQZAGpe5tSgmw%3D%3D"
+      )
+    }
+  }
+
   "The preferences action on non login version page" should {
 
     "show main banner" in new ChoosePaperlessControllerSetup {
@@ -163,7 +174,7 @@ class ChoosePaperlessControllerSpec
     }
   }
 
-  "The preferences form" should {
+  "displayOptIn - The preferences form" should {
 
     "render NO! email input field no email address is supplied, and no option selected" in new ChoosePaperlessControllerSetup {
       val page = optInController.displayOptIn(TestFixtures.sampleHostContext)(request)
@@ -188,7 +199,7 @@ class ChoosePaperlessControllerSpec
     }
   }
 
-  "A post to set preferences with no emailVerifiedFlag" should {
+  "submitOptIn - A post to set preferences with no emailVerifiedFlag" should {
 
     "show an error if no opt-in preference has been chosen" in new ChoosePaperlessControllerSetup {
       reset(emailAddressValidation)
@@ -558,7 +569,31 @@ class ChoosePaperlessControllerSpec
     }
   }
 
-  "A post to set preferences with an emailVerifiedFlag" should {
+  "submitForm - A post to set preferences with an emailVerifiedFlag" should {
+
+    "an thrown should be raised if cohort is not not a ReOptInPage or IPage" in {
+      val emailAddress = "someone@email.com"
+      when(
+        mockPreferencesConnector
+          .optIn(any[TermsAndConditionsUpdate])(
+            any[HeaderCarrier],
+            any[HostContext],
+            any[ExecutionContext]
+          )
+      ).thenReturn(Future.successful(PreferencesCreated))
+
+      an[Exception] should be thrownBy (controller
+        .submitForm(HostContext("", "", cohort = Some(CYSConfirmPage47)))(
+          FakeRequest().withFormUrlEncodedBody(
+            "opt-in" -> "true",
+            ("email.main", emailAddress),
+            ("email.confirm", emailAddress),
+            ("emailVerified", "true"),
+            "accept-tc" -> "true"
+          )
+        )
+        .futureValue)
+    }
 
     "if the verified flag is true, save the preference and redirect to the thank you page without verifying the email address again" in new ChoosePaperlessControllerSetup {
       val emailAddress = "someone@email.com"
@@ -642,7 +677,7 @@ class ChoosePaperlessControllerSpec
       document.select("#emailIsCorrectLink") mustNot be(null)
     }
 
-    "An audit event" should {
+    "submitForm - An audit event" should {
 
       "be created as EventTypes.Succeeded when a new user is activated on submitting a print preference from CohortCurrent.ipage" in new ChoosePaperlessControllerSetup {
 
@@ -758,7 +793,7 @@ class ChoosePaperlessControllerSpec
       }
     }
 
-    "/paperless/choose/capture" should {
+    "capture - /paperless/choose/capture" should {
       "redirect to returnUrl and include entityId in the query parameters " in {
         val testHostContext = HostContext(
           returnUrl = "someReturnUrl",
@@ -800,6 +835,20 @@ class ChoosePaperlessControllerSpec
         status(page) mustBe 303
         redirectLocation(page).get must startWith("/paperless/choose/")
       }
+
+      "redirect to re-OptIn page when preference found terms and conditions outdated and it is a modified journey" in {
+        val testHostContext = HostContext(
+          returnUrl = "someReturnUrl",
+          returnLinkText = "someReturnLinkText",
+          regime = Some("itsa")
+        )
+        when(mockPreCheckService.determineJourney()(any[HeaderCarrier], any[ExecutionContext]))
+          .thenReturn(Future.successful(ReOptInModifiedJourney("Preferences found", None)))
+        val page = controller.capture(testHostContext)(request)
+        status(page) mustBe 303
+        redirectLocation(page).get must startWith("/paperless/choose/")
+      }
+
       "redirect to email re-verification page when T&Cs accepted, but email is not verfied" in {
         val testHostContext = HostContext(
           returnUrl = "someReturnUrl",
@@ -814,9 +863,28 @@ class ChoosePaperlessControllerSpec
         status(page) mustBe 303
         redirectLocation(page).get must startWith("/paperless/email-re-verify")
       }
+
+      "redirect to process email bounce page when when we are on the email bounce journey using the email from the bounce result" in {
+        val testHostContext = HostContext(
+          returnUrl = "someReturnUrl",
+          returnLinkText = "someReturnLinkText",
+          regime = Some("itsa")
+        )
+        val email = "test@test.com"
+        when(mockPreCheckService.determineJourney()(any[HeaderCarrier], any[ExecutionContext]))
+          .thenReturn(
+            Future.successful(BounceEmailJourney("bounce reason", email))
+          )
+        val page = controller.capture(testHostContext)(request)
+        status(page) mustBe 303
+        redirectLocation(page) mustBe Some(
+          paperless.routes.EmailController.processEmailBounceJourney(testHostContext.copy(email = Some(email))).url
+        )
+      }
+
     }
 
-    "/paperless/choose/precheck" should {
+    "preCheck - /paperless/choose/precheck" should {
       "handle silently redirect journey" in {
         when(mockPreCheckService.determineJourney()(any[HeaderCarrier], any[ExecutionContext]))
           .thenReturn(Future.successful(SilentRedirectJourney("test-entityId")))
@@ -862,7 +930,7 @@ class ChoosePaperlessControllerSpec
       }
     }
 
-    "EmailReVerification" should {
+    "processEmailReVerificationJourney - EmailReVerification" should {
       "display email re-verification page when a valid email exists in host context" in {
         val testHostContext = HostContext(
           returnUrl = "someReturnUrl",
@@ -884,7 +952,7 @@ class ChoosePaperlessControllerSpec
       }
     }
 
-    "EmailBounce" should {
+    "processEmailBounceJourney - EmailBounce" should {
       "display email bounce page when a valid email exists in the host context" in {
         val testHostContext = HostContext(
           returnUrl = "someReturnUrl",
@@ -1007,4 +1075,233 @@ class ChoosePaperlessControllerSpec
       }
     }
   }
+
+  "displayForm" should {
+    "redirect if there is no cohort" in {
+      val eventualResult =
+        controller.displayForm(None, Some(Encrypted(EmailAddress("test@test.com"))), HostContext("", ""))(FakeRequest())
+
+      status(eventualResult) must be(SEE_OTHER)
+
+      redirectLocation(eventualResult) mustBe Some(
+        "/paperless/choose/57?email=J5lnze8P0QQ8NwFTHVHhVw%3D%3D&returnUrl=VYBxyuFWQBQZAGpe5tSgmw%3D%3D&returnLinkText=VYBxyuFWQBQZAGpe5tSgmw%3D%3D"
+      )
+    }
+
+    "redirect if cohort journey type is MultiPage1" in {
+      val eventualResult =
+        controller.displayForm(Some(IPage57), Some(Encrypted(EmailAddress("test@test.com"))), HostContext("", ""))(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(SEE_OTHER)
+
+      redirectLocation(eventualResult) mustBe Some(
+        "/paperless/optin?returnUrl=VYBxyuFWQBQZAGpe5tSgmw%3D%3D&returnLinkText=VYBxyuFWQBQZAGpe5tSgmw%3D%3D"
+      )
+    }
+
+    "redirect if cohort journey type is MultiPage2" in {
+      val eventualResult =
+        controller.displayForm(
+          Some(ReOptInPage54),
+          Some(Encrypted(EmailAddress("test@test.com"))),
+          HostContext("", "")
+        )(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(SEE_OTHER)
+
+      redirectLocation(eventualResult) mustBe Some(
+        "/paperless/reoptin?returnUrl=VYBxyuFWQBQZAGpe5tSgmw%3D%3D&returnLinkText=VYBxyuFWQBQZAGpe5tSgmw%3D%3D"
+      )
+    }
+
+    "show the form if not a Multi Page journey using the header carrier email if cohort pageType is ReOptInPage" in {
+      val eventualResult =
+        controller.displayForm(
+          Some(ReOptInPage10),
+          Some(Encrypted(EmailAddress("test@test.com"))),
+          HostContext("", "", email = Some("hc@test.com"))
+        )(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(OK)
+
+      val pageDocument: Document = Jsoup.parse(contentAsString(eventualResult))
+      pageDocument.title() mustBe "Don't lose access to your online tax documents"
+      val element = pageDocument.getElementById("email.main")
+
+      element.attributes().get("value") mustBe "hc@test.com"
+    }
+  }
+
+  "submitOptOutConfirmation" should {
+
+    "redirect to displayReOptInDeclinedSurveyForm when it is not digital and not itsa" in {
+      val context = HostContext(returnUrl = "/returnUrl", returnLinkText = "", regime = Some("not-itsa"))
+      val eventualResult =
+        controller.submitOptOutConfirmation(
+          false,
+          context
+        )(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(SEE_OTHER)
+
+      redirectLocation(eventualResult) mustBe Some(
+        controllers.internal.routes.SurveyController.displayReOptInDeclinedSurveyForm(context).url
+      )
+    }
+
+    "redirect to displayReOptInDeclinedSurveyForm when there is no cohort it is not digital and not itsa" in {
+      val context = HostContext(returnUrl = "/returnUrl", returnLinkText = "", regime = Some("not-itsa"))
+      val eventualResult =
+        controller.submitOptOutConfirmation(
+          false,
+          context
+        )(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(SEE_OTHER)
+
+      redirectLocation(eventualResult) mustBe Some(
+        controllers.internal.routes.SurveyController.displayReOptInDeclinedSurveyForm(context).url
+      )
+    }
+
+    "redirect to displayReOptInDeclinedSurveyForm when there is a cohort that is a ReOptInPage and it is not digital and not itsa" in {
+      val context = HostContext(
+        returnUrl = "/returnUrl",
+        returnLinkText = "",
+        regime = Some("not-itsa"),
+        cohort = Some(ReOptInPage10)
+      )
+      val eventualResult =
+        controller.submitOptOutConfirmation(
+          false,
+          context
+        )(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(SEE_OTHER)
+
+      redirectLocation(eventualResult) mustBe Some(
+        controllers.internal.routes.SurveyController.displayReOptInDeclinedSurveyForm(context).url
+      )
+    }
+
+    "redirect to hostContext return url when there is a cohort that is a ReOptInPage and it IS digital and not itsa" in {
+      val context = HostContext("/returnUrl", "", regime = Some("not-itsa"), cohort = Some(ReOptInPage10))
+      val eventualResult =
+        controller.submitOptOutConfirmation(
+          true,
+          context
+        )(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(SEE_OTHER)
+
+      redirectLocation(eventualResult) mustBe Some(
+        "/returnUrl"
+      )
+    }
+
+    "redirect to hostContext return url when the page type is not ReOptInPage and is not a survey and not itsa" in {
+      val context =
+        HostContext("/returnUrl", "", regime = Some("not-itsa"), cohort = Some(AndroidReOptInPage13), survey = false)
+      val eventualResult =
+        controller.submitOptOutConfirmation(
+          true,
+          context
+        )(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(SEE_OTHER)
+
+      redirectLocation(eventualResult) mustBe Some(
+        "/returnUrl"
+      )
+    }
+
+    "redirect to hostContext return url with entityId when the page type is not ReOptInPage and is survey and itsa" in {
+      when(mockPreferencesConnector.getPreferences()(any[HeaderCarrier], any[ExecutionContext]))
+        .thenReturn(Future.successful(Some(PreferenceResponse(Map.empty, None, None, Some("entity-id")))))
+
+      val context =
+        HostContext(
+          "/hostContextReturnUrl",
+          "",
+          regime = Some("itsa"),
+          cohort = Some(AndroidReOptInPage13),
+          survey = false
+        )
+      val eventualResult =
+        controller.submitOptOutConfirmation(
+          true,
+          context
+        )(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(SEE_OTHER)
+
+      redirectLocation(eventualResult) mustBe Some(
+        "/hostContextReturnUrl?returnUrl=y1BC45sCaClYr68hN3s8FEFPLVh6o8%2Fx2vCF%2FFPTWCU%3D&returnLinkText=VYBxyuFWQBQZAGpe5tSgmw%3D%3D&cohort=NvlsVTlDCa2m8jSImxD%2FEA%3D%3D&regime=KucfrgeglpOjHad59vo1xg%3D%3D&entityId=ZOd63Jo13WSDV7VsPHT73Q%3D%3D"
+      )
+    }
+
+    "redirect to displayOptinDeclinedSurveyForm when page type is not ReOptInPage and is survery and it is not itsa" in {
+      val context =
+        HostContext(
+          "/hostContextReturnUrl",
+          "",
+          regime = Some("not-itsa"),
+          cohort = Some(AndroidReOptInPage13),
+          survey = true
+        )
+      val eventualResult =
+        controller.submitOptOutConfirmation(
+          true,
+          context
+        )(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(SEE_OTHER)
+
+      redirectLocation(eventualResult) mustBe Some(
+        controllers.internal.routes.SurveyController.displayOptinDeclinedSurveyForm(context).url
+      )
+    }
+  }
+
+  "displayNearlyDone" should {
+    "display accountDetailsPrintingPreferenceConfirm" in {
+      val context =
+        HostContext(
+          "",
+          "",
+          regime = None,
+          cohort = None
+        )
+      val eventualResult =
+        controller.displayNearlyDone(
+          None,
+          context
+        )(
+          FakeRequest()
+        )
+
+      status(eventualResult) must be(OK)
+    }
+  }
+
 }

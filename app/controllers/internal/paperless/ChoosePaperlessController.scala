@@ -46,7 +46,6 @@ import javax.inject.Inject
 import scala.concurrent.{ ExecutionContext, Future }
 
 class ChoosePaperlessController @Inject() (
-  val entityResolverConnector: EntityResolverConnector,
   val preferencesConnector: PreferencesConnector,
   val precheckService: PreCheckService,
   val appConfig: AppConfig,
@@ -295,7 +294,7 @@ class ChoosePaperlessController @Inject() (
               )
       )
 
-  def displayOptOutConfirmation(digital: Boolean, hostContext: model.HostContext): Action[AnyContent] =
+  def displayOptOutConfirmation(digital: Boolean, hostContext: HostContext): Action[AnyContent] =
     Action.async { implicit request =>
       withAuthenticatedRequest { implicit authRequest: AuthenticatedRequest[?] => _ =>
         implicit val hostContextImpl: HostContext = hostContext
@@ -324,18 +323,14 @@ class ChoosePaperlessController @Inject() (
     Action.async { implicit request =>
       withAuthenticatedRequest { (_: AuthenticatedRequest[?]) => implicit hc =>
         implicit val hostContextImpl: HostContext = hostContext
-        val cohort = hostContext.cohort.getOrElse(CohortCurrent.reoptinpage)
-        val surveyType =
-          if (hostContext.survey)
-            Some(SurveyType.StandardInterruptOptOut)
-          else None
 
+        val cohort = hostContext.cohort.getOrElse(CohortCurrent.reoptinpage)
         if (cohort.pageType == PageType.ReOptInPage)
           if (!digital && !hostContext.isItsa)
             Future.successful(Redirect(routes.SurveyController.displayReOptInDeclinedSurveyForm(hostContext)))
           else
             getReturnResult
-        else if (surveyType.isDefined && !hostContext.isItsa)
+        else if (hostContext.survey && !hostContext.isItsa)
           Future.successful(Redirect(routes.SurveyController.displayOptinDeclinedSurveyForm(hostContext)))
         else
           getReturnResult

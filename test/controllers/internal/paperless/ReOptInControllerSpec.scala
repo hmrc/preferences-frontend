@@ -16,7 +16,7 @@
 
 package controllers.internal.paperless
 
-import connectors.{ EntityResolverConnector, PreferencesConnector, PreferencesCreated }
+import connectors.{ PreferencesConnector, PreferencesCreated }
 import controllers.AuthRetrievalsSetup
 import org.mockito.Mockito.when
 import play.api.Application
@@ -136,7 +136,6 @@ class ReOptInControllerSpec extends SpecBase with AuthRetrievalsSetup {
     val mockAuditConnector: AuditConnector = mock[AuditConnector]
     val mockPreferencesConnector: PreferencesConnector = mock[PreferencesConnector]
     val mockEmailAddressValidation: EmailAddressValidation = mock[EmailAddressValidation]
-    val mockEntityResolverConnector: EntityResolverConnector = mock[EntityResolverConnector]
 
     implicit val hc: HeaderCarrier = HeaderCarrier()
 

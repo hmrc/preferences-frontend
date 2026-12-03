@@ -25,10 +25,11 @@ case class EmailVerification(
   returnUrl: Option[String]
 )
 
-object EmailVerification:
+object EmailVerification {
   given Format[EmailVerification] = Json.format[EmailVerification]
+}
 
-enum VerifyStatus:
+enum VerifyStatus {
   case Success // 202 (links), 204 (no links)
   case AlreadyVerified // 400 BAD_REQUEST("Token $token already verified") => 200
   case AlreadyVerifiedLinks // 412 PRECONDITION_FAILED("Token $token already verified") => 200
@@ -36,8 +37,9 @@ enum VerifyStatus:
   case InvalidToken // 400 BAD_REQUEST("Token $invalidToken is not a valid format")
   case ExpiredToken // 410 GONE("Email verification link has expired")
   case Error
+}
 
-object VerifyStatus:
+object VerifyStatus {
   private final val SUCCESS: String = "success"
   private final val ALREADY_VERIFIED: String = "already_verified"
   private final val ALREADY_VERIFIED_LINKS: String = "already_verified_links"
@@ -46,8 +48,8 @@ object VerifyStatus:
   private final val EXPIRED_TOKEN: String = "expired_token"
   private final val ERROR: String = "error"
 
-  given Format[VerifyStatus] = new Format[VerifyStatus]:
-    def writes(status: VerifyStatus): JsValue = status match
+  given Format[VerifyStatus] = new Format[VerifyStatus] {
+    def writes(status: VerifyStatus): JsValue = status match {
       case Success              => JsString(SUCCESS)
       case AlreadyVerified      => JsString(ALREADY_VERIFIED)
       case AlreadyVerifiedLinks => JsString(ALREADY_VERIFIED_LINKS)
@@ -55,8 +57,9 @@ object VerifyStatus:
       case InvalidToken         => JsString(INVALID_TOKEN)
       case ExpiredToken         => JsString(EXPIRED_TOKEN)
       case Error                => JsString(ERROR)
+    }
 
-    def reads(json: JsValue): JsResult[VerifyStatus] = json match
+    def reads(json: JsValue): JsResult[VerifyStatus] = json match {
       case JsString(SUCCESS)                => JsSuccess(Success)
       case JsString(ALREADY_VERIFIED)       => JsSuccess(AlreadyVerified)
       case JsString(ALREADY_VERIFIED_LINKS) => JsSuccess(AlreadyVerifiedLinks)
@@ -65,3 +68,6 @@ object VerifyStatus:
       case JsString(EXPIRED_TOKEN)          => JsSuccess(ExpiredToken)
       case JsString(ERROR)                  => JsSuccess(Error)
       case _                                => JsError("Invalid status")
+    }
+  }
+}

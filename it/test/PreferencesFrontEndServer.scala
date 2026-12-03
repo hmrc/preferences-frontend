@@ -62,7 +62,7 @@ class TestCase
   val preferencesConnector = app.injector.instanceOf[PreferencesConnector]
 
   val servicesConfig = app.injector.instanceOf[ServicesConfig]
-  lazy val entityResolverUrl = servicesConfig.baseUrl("entity-resolver")
+
   val todayDate = DateFormat.longDateFormat(Some(LocalDate.ofInstant(DateTimeUtils.now, ZoneOffset.UTC))).get.body
 
   implicit val wsClient: WSClient = app.injector.instanceOf[WSClient]

@@ -16,7 +16,7 @@
 
 package controllers.internal.paperless
 
-import connectors.{ EntityResolverConnector, PreferencesConnector }
+import connectors.PreferencesConnector
 import controllers.PageIdentifier.*
 import controllers.internal.*
 import controllers.{ LayoutProvider, REGIME_ITSA }
@@ -172,7 +172,6 @@ class PaperlessCommonSpec extends SpecBase {
     val paperlessCommon: PaperlessCommon = new PaperlessCommon {
       override val auditConnector: AuditConnector = mock[AuditConnector]
       override val configuration: Configuration = mock[Configuration]
-      override val entityResolverConnector: EntityResolverConnector = mock[EntityResolverConnector]
       override val saPrintingPreference: sa_printing_preference = app.injector.instanceOf[sa_printing_preference]
       override val precheckService: PreCheckService = mock[PreCheckService]
       override val preferencesConnector: PreferencesConnector = mock[PreferencesConnector]
