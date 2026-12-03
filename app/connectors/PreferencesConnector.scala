@@ -59,6 +59,7 @@ class PreferencesConnector @Inject() (
       .execute[Option[PreferenceResponse]]
       .recover {
         case response: UpstreamErrorResponse if response.statusCode == GONE => None
+        case _: NotFoundException                                           => None
       }
   }
 
