@@ -164,7 +164,7 @@ class ChoosePaperlessControllerSpecTC
   }
 
   "A post to submitLanguageForm" should {
-    "send a request to entityResolverConnector with Welsh" in new ChoosePaperlessControllerSetup {
+    "send a request to preferencesConnector with Welsh" in new ChoosePaperlessControllerSetup {
 
       val requestHostContext = HostContext(
         returnUrl = "someReturnUrl",
