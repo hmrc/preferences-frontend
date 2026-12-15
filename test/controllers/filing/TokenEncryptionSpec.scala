@@ -16,33 +16,50 @@
 
 package controllers.filing
 
+import com.typesafe.config.{ Config, ConfigFactory, ConfigValue, ConfigValueFactory }
+
 import java.time.Instant
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
-import play.api.Application
+import play.api.{ Application, Configuration }
 import play.api.inject.guice.GuiceApplicationBuilder
 import uk.gov.hmrc.crypto.{ Crypted, PlainText }
 import uk.gov.hmrc.domain.SaUtr
 
 import java.net.{ URLDecoder, URLEncoder }
 import java.time.temporal.ChronoUnit
+import java.util
+import java.util.Base64
 
-class TokenEncryptionSpec extends PlaySpec with GuiceOneAppPerSuite {
+class TokenEncryptionSpec extends PlaySpec {
 
-  override def fakeApplication(): Application =
-    new GuiceApplicationBuilder()
-      .configure(
-        "sso.encryption.key"          -> "P5xsJ9Nt+quxGZzB4DeLfw==",
-        "sso.encryption.previousKeys" -> Seq.empty
-      )
-      .build()
-  val crypto: TokenEncryption = app.injector.instanceOf[TokenEncryption]
+  private val config: Config = ConfigFactory
+    .load()
+    .withValue(
+      "sso.encryption.key",
+      ConfigValueFactory.fromAnyRef("P5xsJ9Nt+quxGZzB4DeLfw==")
+    )
+    .withValue(
+      "sso.encryption.previousKeys",
+      ConfigValueFactory.fromIterable(util.Arrays.asList("P5xsJ9Nt+quxGZzB4DeLfw=="))
+    )
+
+  private val configuration = Configuration(config)
+  //  override def fakeApplication(): Application =
+//    new GuiceApplicationBuilder()
+//      .configure(
+//        "sso.encryption.key"          -> "P5xsJ9Nt+quxGZzB4DeLfw==",
+//        "sso.encryption.previousKeys" -> Seq.empty
+//      )
+//      .build()
+  val crypto: TokenEncryption = new TokenEncryption(configuration)
   "Token decryption" should {
     "decrypt a valid token" in {
       val validToken = s"utr:1797344738093"
 
       val encryptedToken = URLEncoder.encode(crypto.crypto.encrypt(PlainText(validToken)).value, "UTF-8")
 
+      println(new String(Base64.getDecoder.decode("P5xsJ9Nt+quxGZzB4DeLfw==")))
       println(s"encryptedToken $encryptedToken")
       println(s"encryptedToken ${PlainText(validToken).value}")
 
