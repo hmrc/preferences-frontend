@@ -23,15 +23,15 @@ import play.api.mvc.QueryStringBindable
 import uk.gov.hmrc.crypto.{ Crypted, Decrypter, Encrypter, PlainText, SymmetricCryptoFactory }
 import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.{ ApplicationCrypto, ApplicationCryptoProvider, CryptoImplicits }
 import uk.gov.hmrc.emailaddress.EmailAddress
-
+import uk.gov.hmrc.crypto.SymmetricCryptoFactory.*
 import java.net.{ URLDecoder, URLEncoder }
 
 case class Encrypted[T](decryptedValue: T)
 object Encrypted {
   val applicationCrypto = ApplicationCryptoProvider(Configuration.apply(ConfigFactory.load())).get()
 
-  lazy val secondaryCrypto: Encrypter & Decrypter =
-    SymmetricCryptoFactory.aesCryptoFromConfig(
+  private lazy val secondaryCrypto: Encrypter & Decrypter =
+    SymmetricCryptoFactory.aesGcmCryptoFromConfig(
       baseConfigKey = "queryParams.encryption.secondary",
       ConfigFactory.load()
     )
@@ -91,8 +91,8 @@ private[model] class EncryptedQueryBinder[T](
 }
 
 object EntityIdCrypto {
-  lazy val currentCrypto: Encrypter & Decrypter =
-    SymmetricCryptoFactory.aesCryptoFromConfig(baseConfigKey = "entityId.encryption", ConfigFactory.load())
+  private lazy val currentCrypto: Encrypter & Decrypter =
+    SymmetricCryptoFactory.aesGcmCryptoFromConfig(baseConfigKey = "entityId.encryption", ConfigFactory.load())
 
   def encryptEntityId(entityId: String): Option[String] =
     try Some(encryptAndEncodeString(entityId))

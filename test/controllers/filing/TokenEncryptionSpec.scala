@@ -39,8 +39,12 @@ class TokenEncryptionSpec extends PlaySpec with GuiceOneAppPerSuite {
   val crypto: TokenEncryption = app.injector.instanceOf[TokenEncryption]
   "Token decryption" should {
     "decrypt a valid token" in {
-      val validToken = s"utr:${Instant.now().toEpochMilli}"
+      val validToken = s"utr:1797344738093"
+
       val encryptedToken = URLEncoder.encode(crypto.crypto.encrypt(PlainText(validToken)).value, "UTF-8")
+
+      println(s"encryptedToken $encryptedToken")
+      println(s"encryptedToken ${PlainText(validToken).value}")
 
       crypto.decryptToken(encryptedToken, 5).utr must be(SaUtr("utr"))
     }

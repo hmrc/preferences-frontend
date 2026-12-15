@@ -19,14 +19,16 @@ import sbt.*
 object AppDependencies {
 
   val compile: Seq[ModuleID] = Seq(
-    "io.lemonlabs"  %% "scala-uri"                % "4.0.3",
-    "org.typelevel" %% "cats-core"                % "2.13.0",
-    "uk.gov.hmrc"   %% "reactive-circuit-breaker" % "6.1.0",
-    "uk.gov.hmrc"   %% "sca-wrapper-play-30"      % "6.4.0"
+    "io.lemonlabs"  %% "scala-uri"                  % "4.0.3",
+    "org.typelevel" %% "cats-core"                  % "2.13.0",
+    "uk.gov.hmrc"   %% "reactive-circuit-breaker"   % "6.1.0",
+    "uk.gov.hmrc"   %% "sca-wrapper-play-30"        % "6.6.0",
+//    "uk.gov.hmrc"   %% "crypto"                     % "9.0.0",
+    "uk.gov.hmrc"   %% "bootstrap-frontend-play-30" % "10.10.0"
   )
 
   val test: Seq[ModuleID] = Seq(
-    "uk.gov.hmrc"       %% "bootstrap-test-play-30" % "10.7.1"   % Test,
+    "uk.gov.hmrc"       %% "bootstrap-test-play-30" % "10.10.0"  % Test,
     "org.scalatestplus" %% "scalacheck-1-17"        % "3.2.18.0" % Test
   )
 }

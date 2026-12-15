@@ -42,8 +42,10 @@ private[filing] class TokenEncryption @Inject() (config: Configuration) extends 
 
   def decryptToken(encryptedToken: String, timeout: Long): Token = {
     val tokenAsString =
-      if (encryptedToken.matches(base64)) crypto.decrypt(Crypted(encryptedToken))
-      else crypto.decrypt(Crypted(URLDecoder.decode(encryptedToken, "UTF-8")))
+      if (encryptedToken.matches(base64))
+        crypto.decrypt(Crypted(encryptedToken))
+      else
+        crypto.decrypt(Crypted(URLDecoder.decode(encryptedToken, "UTF-8")))
 
     val (utr, time) = tokenAsString.value.split(":") match {
       case Array(u, t) => (u.trim, t.trim.toLong)
@@ -63,7 +65,7 @@ trait KeysFromConfig {
 
   def configuration: Configuration
 
-  protected val currentCrypto: AesCrypto = {
+  protected val currentCrypto: AesGCMCrypto = {
     val configKey = baseConfigKey + ".key"
     val logger: Logger = Logger(this.getClass)
     val currentEncryptionKey = configuration.getOptional[String](configKey).getOrElse {
@@ -73,15 +75,15 @@ trait KeysFromConfig {
     aesCrypto(currentEncryptionKey)
   }
 
-  protected val previousCryptos: Seq[AesCrypto] = {
+  protected val previousCryptos: Seq[AesGCMCrypto] = {
     val configKey = baseConfigKey + ".previousKeys"
     val previousEncryptionKeys = configuration.getOptional[Seq[String]](configKey).getOrElse(Seq.empty)
     previousEncryptionKeys.map(aesCrypto)
   }
 
-  private def aesCrypto(key: String) =
+  private def aesCrypto(key: String): AesGCMCrypto =
     try {
-      val crypto = new AesCrypto {
+      val crypto = new AesGCMCrypto {
         override val encryptionKey: String = key
       }
       crypto.decrypt(crypto.encrypt(PlainText("assert-valid-key")))
