@@ -14,22 +14,24 @@
  * limitations under the License.
  */
 
-import connectors.{ PreferenceResponse, PreferencesConnector }
+import connectors.{PreferenceResponse, PreferencesConnector}
 import controllers.internal.IPage57
 import model.HostContext
 import org.scalatest.BeforeAndAfterAll
-import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
+import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{ WireMockStubs, WireMockUtil }
-import uk.gov.hmrc.http.{ HeaderCarrier, SessionKeys }
+import stubs.{WireMockStubs, WireMockUtil}
+import uk.gov.hmrc.domain.SaUtr
+import uk.gov.hmrc.http.{HeaderCarrier, SessionKeys}
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
 import utils.FileLoader
 
+import java.util.UUID
 import scala.concurrent.ExecutionContext.Implicits.*
 
 class ChoosePaperlessControllerISpec
@@ -54,7 +56,7 @@ class ChoosePaperlessControllerISpec
 
   "submitForm" should {
     "should create a preference with specified cohort" in {
-      val utr = Generate.utr
+      val utr = SaUtr(UUID.randomUUID.toString)
       buildAuthStub(withUtr = Some(utr))
 
       val queryString = model.HostContext.hostContextBinder
