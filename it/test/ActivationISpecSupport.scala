@@ -36,7 +36,7 @@ trait ActivationISpecSupport {
     & WireMockStubs
     & Matchers  =>
 
-  protected val applicationCrypto: ApplicationCrypto =
+  protected def applicationCrypto: ApplicationCrypto =
     app.injector.instanceOf[ApplicationCrypto]
 
   protected val authToken: String = "Bearer testToken"
