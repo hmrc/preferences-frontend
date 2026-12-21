@@ -21,15 +21,20 @@ import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.test.Helpers.*
+import stubs.{WireMockStubs, WireMockUtil}
 
 import java.util.UUID
 
 class ActivateGracePeriodInISpec
-  extends ActivationISpecSupport
+  extends PlaySpec
+    with TestUser
     with GuiceOneServerPerSuite
     with ScalaFutures
     with BeforeAndAfterAll
-    with IntegrationPatience {
+    with IntegrationPatience
+    with WireMockUtil
+    with WireMockStubs
+    with ActivationISpecSupport {
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()

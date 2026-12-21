@@ -15,6 +15,7 @@
  */
 
 import org.jsoup.Jsoup
+import org.scalatest.matchers.must.Matchers
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.mvc.{AnyContentAsEmpty, Cookie, Result}
@@ -28,8 +29,12 @@ import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.ApplicationCrypto
 import java.net.URLEncoder
 import scala.concurrent.Future
 
-trait ActivationISpecSupport extends PlaySpec with TestUser with WireMockUtil with WireMockStubs {
-  self: GuiceOneServerPerSuite =>
+trait ActivationISpecSupport {
+  self: TestUser
+    & GuiceOneServerPerSuite
+    & WireMockUtil
+    & WireMockStubs
+    & Matchers  =>
 
   protected val applicationCrypto: ApplicationCrypto =
     app.injector.instanceOf[ApplicationCrypto]

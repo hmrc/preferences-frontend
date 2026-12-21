@@ -15,11 +15,13 @@
  */
 
 import org.jsoup.Jsoup
+import org.scalatest.matchers.must.Matchers
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.mvc.{AnyContentAsEmpty, Result}
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
+import stubs.{WireMockStubs, WireMockUtil}
 import uk.gov.hmrc.http.SessionKeys
 import util.DateTimeUtils
 import utils.FileLoader
@@ -30,7 +32,11 @@ import java.util.UUID
 import scala.concurrent.Future
 
 trait CheckSettingsISpecSupport extends ActivationISpecSupport {
-  self: GuiceOneServerPerSuite =>
+  self: TestUser
+    & GuiceOneServerPerSuite
+    & WireMockUtil
+    & WireMockStubs 
+    & Matchers =>
 
   protected val todayISO: String =
     DateTimeFormatter.ISO_LOCAL_DATE.format(
