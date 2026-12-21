@@ -43,7 +43,7 @@ trait CheckSettingsISpecSupport extends ActivationISpecSupport {
       LocalDate.ofInstant(DateTimeUtils.now, ZoneOffset.UTC)
     )
 
-  val testUrl = encryptAndEncode("http://some/other/url")
+  protected lazy val testUrl: String = encryptAndEncode("http://some/other/url")
   protected def checkSettingsUrl: String =
     s"/paperless/check-settings?returnUrl=${testUrl}" + s"&returnLinkText=${encryptAndEncode("Continue")}"
 
