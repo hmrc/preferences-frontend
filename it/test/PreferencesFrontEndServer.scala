@@ -14,36 +14,39 @@
  * limitations under the License.
  */
 
-import connectors.{ PreferenceResponse, PreferencesConnector }
-import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
-import org.scalatest.time.{ Millis, Seconds, Span }
+import connectors.{PreferenceResponse, PreferencesConnector}
+import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
+import org.scalatest.time.{Millis, Seconds, Span}
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
+import org.scalatestplus.play.{PlaySpec, WsScalaTestClient}
 import play.api.inject.guice.GuiceApplicationBuilder
-import org.scalatestplus.play.{ PlaySpec, WsScalaTestClient }
-import play.api.libs.json.{ JsString, Json }
+import play.api.libs.json.{JsString, Json}
 import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
-import play.api.libs.ws.{ WSClient, WSRequest }
+import play.api.libs.ws.{WSClient, WSRequest}
 import play.api.test.Helpers.*
 import uk.gov.hmrc.crypto.PlainText
 import uk.gov.hmrc.domain.*
-import uk.gov.hmrc.http.{ HeaderCarrier, SessionKeys }
+import uk.gov.hmrc.http.{HeaderCarrier, SessionKeys}
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.ApplicationCrypto
 import util.DateTimeUtils
 import views.sa.prefs.helpers.DateFormat
 
 import java.net.URLEncoder
-import java.time.{ LocalDate, ZoneOffset }
+import java.time.{LocalDate, ZoneOffset}
 import java.util.UUID
-import scala.concurrent.{ ExecutionContext, Future }
+import scala.concurrent.{ExecutionContext, Future}
+import scala.util.Random
 
 trait TestUser {
   def userId = "SA0055"
 
   val password = "testing123"
 
-  val utr = GenerateRandom.utr()
-  val nino = GenerateRandom.nino()
+  val rand = new Random()
+  
+  val utr = SaUtr(UUID.randomUUID.toString)
+  val nino = Nino(f"CE${rand.nextInt(100000)}%06dD")
 
 }
 
