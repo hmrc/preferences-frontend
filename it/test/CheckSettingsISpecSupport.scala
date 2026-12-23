@@ -16,7 +16,6 @@
 
 import org.jsoup.Jsoup
 import org.scalatest.matchers.must.Matchers
-import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.mvc.{AnyContentAsEmpty, Result}
 import play.api.test.FakeRequest
@@ -35,7 +34,7 @@ trait CheckSettingsISpecSupport extends ActivationISpecSupport {
   self: TestUser
     & GuiceOneServerPerSuite
     & WireMockUtil
-    & WireMockStubs 
+    & WireMockStubs
     & Matchers =>
 
   protected val todayISO: String =
@@ -51,19 +50,19 @@ trait CheckSettingsISpecSupport extends ActivationISpecSupport {
                                     authenticated: Boolean = true
                                   ): FakeRequest[AnyContentAsEmpty.type] = {
   val request = FakeRequest(GET, checkSettingsUrl)
-  
+
   if (authenticated) {
     request.withSession(SessionKeys.authToken -> authToken)
   } else {
     request
   }
   }
-  
+
   protected def checkSettings(
                              authenticated: Boolean = true
                            ): Future[Result] =
   route(app, checkSettingsRequest(authenticated)).get
-  
+
   protected def stubPreferencesResponse(
                                        fileName: String,
                                        substitutions: Map[String, String] = Map.empty
@@ -74,39 +73,39 @@ trait CheckSettingsISpecSupport extends ActivationISpecSupport {
     } else {
       FileLoader.readAndSubstitute(fileName, substitutions)
     }
-  
+
   stubForPreferencesWithResponse(response)
   }
-  
+
   protected def randomEmail: String =
   s"${UUID.randomUUID().toString}@email.com"
-  
+
   protected def assertPageRendered(result: Future[Result]): String = {
   status(result) mustBe OK
   contentAsString(result)
   }
-  
+
   protected def assertContains(body: String, values: String*): Unit =
   values.foreach(value => body must include(value))
-  
+
   protected def assertDoesNotContain(body: String, values: String*): Unit =
   values.foreach(value => body must not include value)
-  
+
   protected def assertEmailStatus(
                                  body: String,
                                  email: String,
                                  statusText: String = "UNVERIFIED"
                                ): Unit =
   assertContains(body, statusText, email, "Fix this")
-  
+
   protected def assertPostalCommunication(body: String): Unit =
   assertContains(body, "Post")
-  
+
   protected def assertCheckSettingsPage(body: String): Unit = {
   val document = Jsoup.parse(body)
-  
+
   document.getElementById("saCheckSettings").text() mustBe "Check your settings"
-  
+
   document
     .getElementsByClass("govuk-summary-list__actions")
     .first()
