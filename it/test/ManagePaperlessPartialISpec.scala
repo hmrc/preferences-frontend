@@ -121,7 +121,7 @@ class ManagePaperlessPartialISpec
       assertContains(
         body,
         EmailAddress(email).obfuscated.value,
-        "Online messages, or post when not available"
+        "Email address for HMRC digital communications"
       )
       assertDoesNotContain(body, "You need to verify")
     }
@@ -166,7 +166,7 @@ class ManagePaperlessPartialISpec
 
       val body = assertPageRendered(managePaperlessPage())
 
-      assertContains(body, email, "The email telling you how to do this can't be delivered", "Fix this")
+      assertContains(body, email, "The email telling you how to do this can''t be delivered", "Use a different email address")
     }
 
     "display sign-up details when the user has opted out" in {
