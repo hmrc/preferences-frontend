@@ -166,7 +166,7 @@ class ManagePaperlessPartialISpec
 
       val body = assertPageRendered(managePaperlessPage())
 
-      assertContains(body, email, "The email telling you how to do this can''t be delivered", "Use a different email address")
+      assertContains(body, email, "You need to verify", "The email telling you how to do this", "Use a different email address")
     }
 
     "display sign-up details when the user has opted out" in {
