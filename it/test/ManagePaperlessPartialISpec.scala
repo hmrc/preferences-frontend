@@ -14,242 +14,173 @@
  * limitations under the License.
  */
 
-import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
+import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
-import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{ WireMockStubs, WireMockUtil }
-import uk.gov.hmrc.crypto.PlainText
-import uk.gov.hmrc.http.SessionKeys
-import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.ApplicationCrypto
-import util.DateTimeUtils
-
-import java.net.URLEncoder
-import java.time.format.DateTimeFormatter
-import java.time.{ LocalDate, ZoneOffset }
-import java.util.UUID
+import stubs.{WireMockStubs, WireMockUtil}
 
 class ManagePaperlessPartialISpec
-    extends PlaySpec with TestUser with GuiceOneServerPerSuite with ScalaFutures with IntegrationPatience
-    with WireMockUtil with WireMockStubs {
+  extends PlaySpec
+    with TestUser
+    with GuiceOneServerPerSuite
+    with ScalaFutures
+    with IntegrationPatience
+    with WireMockUtil
+    with WireMockStubs
+    with ManagePaperlessPartialISpecSupport {
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
       .configure(
-        "play.http.router"         -> "legacy.Routes",
-        "metrics.enabled"          -> false,
-        "auditing.enabled"         -> false,
+        "play.http.router" -> "legacy.Routes",
+        "metrics.enabled" -> false,
+        "auditing.enabled" -> false,
         "metrics.graphite.enabled" -> false,
-        "play.filters.disabled" -> List("uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCryptoFilter"),
-        "microservice.services.auth.port"        -> wireMockServer.port(),
+        "play.filters.disabled" -> List(
+          "uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCryptoFilter"
+        ),
+        "microservice.services.auth.port" -> wireMockServer.port(),
         "microservice.services.preferences.port" -> wireMockServer.port()
       )
       .build()
 
-  trait Fixture {
-    self =>
-
-    private val longDateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy")
-
-    val todaysDate = LocalDate.ofInstant(DateTimeUtils.now, ZoneOffset.UTC)
-    val todaysDateISO = DateTimeFormatter.ISO_LOCAL_DATE.format(todaysDate)
-    val todaysDateLong = longDateFormatter.format(todaysDate)
-
-    val ac = app.injector.instanceOf[ApplicationCrypto]
-
-    def encryptAndEncode(ac: ApplicationCrypto, value: String): String =
-      URLEncoder.encode(ac.QueryParameterCrypto.encrypt(PlainText(value)).value, "UTF-8")
-
-    def buildReturnUrlAndLink = {
-      val returnUrl = "http://some/other/url"
-      val returnLinkText = "Continue"
-      (
-        encryptAndEncode(ac, returnUrl),
-        encryptAndEncode(ac, returnLinkText)
-      )
-    }
-  }
-
   "Manage Paperless partial" should {
 
-    "return not authorised when no credentials supplied" in new Fixture {
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/manage?returnUrl=$returnUrl&returnLinkText=$text"
+    "return unauthorised when no credentials are supplied" in {
+      val result = managePaperlessPage(authenticated = false)
 
-      val request = FakeRequest(GET, url)
-      val response = route(app, request).get
-
-      status(response) must be(UNAUTHORIZED)
+      status(result) mustBe UNAUTHORIZED
     }
 
-    "return opted out details when no preference is set" in new Fixture {
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/manage?returnUrl=$returnUrl&returnLinkText=$text"
-
+    "display the sign-up details when no digital preference is set" in {
       buildAuthStub(withNino = Some(nino))
 
-      val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
+      val body = assertPageRendered(managePaperlessPage())
 
-      status(response) must be(OK)
-      val body = contentAsString(response)
-      body must (
-        include("Sign up for paperless notifications") and
-          not include "You need to verify"
-      )
+      assertSignUpForPaperless(body)
+      assertDoesNotContain(body, "You need to verify")
+    }
+
+    "display the sign-up details when the user has opted out" in {
+      buildAuthStub(withNino = Some(nino))
+      stubPreferences("PreferenceResponseOptedOut.json")
+
+      val body = assertPageRendered(managePaperlessPage())
+
+      assertSignUpForPaperless(body)
+      assertDoesNotContain(body, "You need to verify")
     }
   }
 
-  "Manage Paperless partial for pending verification" should {
+  "Manage Paperless partial for a pending verification email" should {
 
-    "contain pending email verification details" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
-
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/manage?returnUrl=$returnUrl&returnLinkText=$text"
+    "display the email verification details" in {
+      val email = randomEmail
 
       buildAuthStub(withNino = Some(nino))
+      stubPreferences(
+        "PreferenceResponseOptedIn.json",
+        Map("email" -> email)
+      )
 
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseOptedIn.json", Map("email" -> email))
+      val body = assertPageRendered(managePaperlessPage())
 
-      val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(OK)
-      contentAsString(response) must include(s"You need to verify")
+      assertContains(body, "You need to verify")
+      assertContains(body, email)
     }
 
-    "contain new email details for a subsequent change email" in new Fixture {
+    "display the pending email details after a subsequent email change" in {
+      val newEmail = randomEmail
+
       buildAuthStub(withUtr = Some(utr))
-
-      val newEmail = s"${UUID.randomUUID().toString}@email.com"
-
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/manage?returnUrl=$returnUrl&returnLinkText=$text"
-
-      stubWithResponse(
-        stubForPreferencesWithResponse,
+      stubPreferences(
         "PreferenceResponsePendingEmail.json",
-        Map("pendingEmail" -> newEmail, "linkSent" -> todaysDateISO)
+        Map(
+          "pendingEmail" -> newEmail,
+          "linkSent" -> todayISO
+        )
       )
 
-      val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
+      val body = assertPageRendered(managePaperlessPage())
 
-      status(response) must be(OK)
-      val body = contentAsString(response)
-      body must (include(s"You need to verify your email address.") and
-        include(newEmail) and
-        include(s"on $todaysDateLong. Click on the link in the email to verify your email address."))
-    }
-
-    "contain sign up details for a subsequent opt out" in new Fixture {
-      buildAuthStub(withUtr = Some(utr))
-      val email = s"${UUID.randomUUID().toString}@email.com"
-
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/manage?returnUrl=$returnUrl&returnLinkText=$text"
-
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseOptedOut.json", Map())
-
-      val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(OK)
-      val body = contentAsString(response)
-      body must (
-        not include email and
-          include(s"Sign up for paperless notifications")
-      )
+      assertPendingEmail(body, newEmail)
     }
   }
 
-  "Manage Paperless partial for verified user" should {
+  "Manage Paperless partial for a verified user" should {
 
-    "contain new email details for a subsequent change email" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "display the verified email details" in {
+      val email = randomEmail
 
       buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(
-        stubForPreferencesWithResponse,
-        "PreferenceResponsePendingEmail.json",
-        Map("pendingEmail" -> email, "linkSent" -> todaysDateISO)
+      stubPreferences(
+        "PreferenceResponsePaperlessVerifiedEmail.json",
+        Map("email" -> email)
       )
 
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/manage?returnUrl=$returnUrl&returnLinkText=$text"
+      val body = assertPageRendered(managePaperlessPage())
 
-      val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(OK)
-      val body = contentAsString(response)
-      body must (include(s"You need to verify your email address.") and
-        include(email) and
-        include(s"on $todaysDateLong. Click on the link in the email to verify your email address."))
+      assertContains(
+        body,
+        email,
+        "Online messages, or post when not available"
+      )
+      assertDoesNotContain(body, "You need to verify")
     }
 
-    "contain sign up details for a subsequent opt out" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "display pending email details when the verified user changes their email" in {
+      val newEmail = randomEmail
+
+      buildAuthStub(withUtr = Some(utr))
+      stubPreferences(
+        "PreferenceResponsePendingEmail.json",
+        Map(
+          "pendingEmail" -> newEmail,
+          "linkSent" -> todayISO
+        )
+      )
+
+      val body = assertPageRendered(managePaperlessPage())
+
+      assertPendingEmail(body, newEmail)
+    }
+
+    "display sign-up details when the user has opted out" in {
       buildAuthStub(withNino = Some(nino))
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseOptedOut.json")
+      stubPreferences("PreferenceResponseOptedOut.json")
 
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/manage?returnUrl=$returnUrl&returnLinkText=$text"
+      val body = assertPageRendered(managePaperlessPage())
 
-      val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(OK)
-      val body = contentAsString(response)
-      body must (not include email and
-        include(s"Sign up for paperless notifications"))
+      assertSignUpForPaperless(body)
     }
   }
 
   "Manage Paperless partial for a bounced verification email" should {
 
-    "contain new email details for a subsequent change email" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "display the bounced email details" in {
+      val email = randomEmail
 
       buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(
-        stubForPreferencesWithResponse,
-        "PreferenceResponsePendingEmail.json",
-        Map("pendingEmail" -> email, "linkSent" -> todaysDateISO)
+      stubPreferences(
+        "PreferenceResponsePaperlessBounced.json",
+        Map("email" -> email)
       )
 
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/manage?returnUrl=$returnUrl&returnLinkText=$text"
+      val body = assertPageRendered(managePaperlessPage())
 
-      val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(OK)
-      val body = contentAsString(response)
-      body must (include(s"You need to verify your email address.") and
-        include(email) and
-        include(s"on $todaysDateLong. Click on the link in the email to verify your email address."))
+      assertContains(body, email, "FAILING", "Fix this")
     }
 
-    "contain sign up details for a subsequent opt out" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "display sign-up details when the user has opted out" in {
       buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseOptedOut.json")
+      stubPreferences("PreferenceResponseOptedOut.json")
 
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/manage?returnUrl=$returnUrl&returnLinkText=$text"
+      val body = assertPageRendered(managePaperlessPage())
 
-      val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(OK)
-      val body = contentAsString(response)
-      body must (not include email and
-        include(s"Sign up for paperless notifications"))
+      assertSignUpForPaperless(body)
     }
   }
 }
