@@ -15,37 +15,30 @@
  */
 
 import org.scalatest.BeforeAndAfterAll
-import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
+import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.test.Helpers.*
-import stubs.{WireMockStubs, WireMockUtil}
+import stubs.{ WireMockStubs, WireMockUtil }
 
 class CheckSettingsISpec
-  extends PlaySpec
-    with TestUser
-    with GuiceOneServerPerSuite
-    with ScalaFutures
-    with BeforeAndAfterAll
-    with IntegrationPatience
-    with WireMockUtil
-    with WireMockStubs
-    with CheckSettingsISpecSupport {
+    extends PlaySpec with TestUser with GuiceOneServerPerSuite with ScalaFutures with BeforeAndAfterAll
+    with IntegrationPatience with WireMockUtil with WireMockStubs with CheckSettingsISpecSupport {
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
       .configure(
         "controllers.controllers.internal.ActivationController.needsAuth" -> true,
-        "play.http.router" -> "legacy.Routes",
-        "metrics.enabled" -> false,
-        "auditing.enabled" -> false,
-        "metrics.graphite.enabled" -> false,
+        "play.http.router"                                                -> "legacy.Routes",
+        "metrics.enabled"                                                 -> false,
+        "auditing.enabled"                                                -> false,
+        "metrics.graphite.enabled"                                        -> false,
         "play.filters.disabled" -> List(
           "uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCryptoFilter"
         ),
-        "microservice.services.auth.port" -> wireMockServer.port(),
+        "microservice.services.auth.port"        -> wireMockServer.port(),
         "microservice.services.preferences.port" -> wireMockServer.port()
       )
       .build()
@@ -93,7 +86,7 @@ class CheckSettingsISpec
         "PreferenceResponsePendingEmail.json",
         Map(
           "pendingEmail" -> pendingEmail,
-          "linkSent" -> todayISO
+          "linkSent"     -> todayISO
         )
       )
 
@@ -186,7 +179,7 @@ class CheckSettingsISpec
         "PreferenceResponsePendingEmail.json",
         Map(
           "pendingEmail" -> email,
-          "linkSent" -> todayISO
+          "linkSent"     -> todayISO
         )
       )
 

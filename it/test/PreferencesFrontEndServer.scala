@@ -14,28 +14,28 @@
  * limitations under the License.
  */
 
-import connectors.{PreferenceResponse, PreferencesConnector}
-import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
-import org.scalatest.time.{Millis, Seconds, Span}
+import connectors.{ PreferenceResponse, PreferencesConnector }
+import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
+import org.scalatest.time.{ Millis, Seconds, Span }
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
-import org.scalatestplus.play.{PlaySpec, WsScalaTestClient}
+import org.scalatestplus.play.{ PlaySpec, WsScalaTestClient }
 import play.api.inject.guice.GuiceApplicationBuilder
-import play.api.libs.json.{JsString, Json}
+import play.api.libs.json.{ JsString, Json }
 import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
-import play.api.libs.ws.{WSClient, WSRequest}
+import play.api.libs.ws.{ WSClient, WSRequest }
 import play.api.test.Helpers.*
 import uk.gov.hmrc.crypto.PlainText
 import uk.gov.hmrc.domain.*
-import uk.gov.hmrc.http.{HeaderCarrier, SessionKeys}
+import uk.gov.hmrc.http.{ HeaderCarrier, SessionKeys }
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.ApplicationCrypto
 import util.DateTimeUtils
 import views.sa.prefs.helpers.DateFormat
 
 import java.net.URLEncoder
-import java.time.{LocalDate, ZoneOffset}
+import java.time.{ LocalDate, ZoneOffset }
 import java.util.UUID
-import scala.concurrent.{ExecutionContext, Future}
+import scala.concurrent.{ ExecutionContext, Future }
 import scala.util.Random
 
 trait TestUser {
@@ -44,7 +44,7 @@ trait TestUser {
   val password = "testing123"
 
   val rand = new Random()
-  
+
   val utr = SaUtr(UUID.randomUUID.toString)
   val nino = Nino(f"CE${rand.nextInt(100000)}%06dD")
 
@@ -192,63 +192,40 @@ class TestCase
   def paperlessStatus: WSRequest = urlWithHostContext("/paperless/status")
 }
 
-trait TestCaseWithFrontEndAuthentication extends TestCase with SessionCookieEncryptionSupport {
-
-  implicit val hc: HeaderCarrier = HeaderCarrier()
-  val authHelper = app.injector.instanceOf[ItAuthHelper]
-  def ggAuthHeaderWithUtr(customerType: Option[CustomerType]) = authHelper.authHeader(utr, customerType)
-  def ggAuthHeaderWithNino = authHelper.authHeader(nino, None)
-
-  def baseConfig: Map[String, Any] = Map(
-    "play.filters.csrf.header.bypassHeaders.Csrf-Token" -> "nocheck",
-    "play.http.router"                                  -> "legacy.Routes",
-    "metrics.enabled"                                   -> false,
-    "metrics.graphite.enabled"                          -> false,
-    "auditing.enabled"                                  -> false
-  )
-
-  override lazy val app = new GuiceApplicationBuilder()
-    .configure(baseConfig)
-    .build()
-
-  val returnUrl = "/test/return/url"
-  val returnLinkText = "Continue"
-
-  val encryptedReturnUrl =
-    URLEncoder.encode(applicatinCrypto.QueryParameterCrypto.encrypt(PlainText(returnUrl)).value, "UTF-8")
-  val encryptedReturnText =
-    URLEncoder.encode(applicatinCrypto.QueryParameterCrypto.encrypt(PlainText(returnLinkText)).value, "UTF-8")
-
-  case class PaperlessActivate(taxIdentifiers: TaxIdentifier*) {
-
-    def put(
-      termsAndConditions: Option[String] = None,
-      emailAddress: Option[String] = None,
-      language: Option[String] = None
-    ) = {
-
-      val queryParamsMap: Map[String, Option[String]] = Map(
-        "returnUrl"          -> Some(returnUrl),
-        "returnLinkText"     -> Some(returnLinkText),
-        "termsAndConditions" -> termsAndConditions,
-        "email"              -> emailAddress
-      )
-
-      val header = authHelper.authorisedTokenFor(None, taxIdentifiers*).futureValue
-
-      val url = wsUrl(s"/paperless/activate")
-        .withSession(
-          SessionKeys.authToken -> header._1
-        )(language)
-        .withQueryStringParameters(
-          queryParamsMap.collect { case (key, Some(value)) =>
-            key -> applicatinCrypto.QueryParameterCrypto.encrypt(PlainText(value)).value
-          }.toSeq*
-        )
-
-      url.put(Json.parse("""{"active":true}"""))
-    }
-  }
-}
+/** trait TestCaseWithFrontEndAuthentication extends TestCase with SessionCookieEncryptionSupport {
+  *
+  * implicit val hc: HeaderCarrier = HeaderCarrier() val authHelper = app.injector.instanceOf[ItAuthHelper] def
+  * ggAuthHeaderWithUtr(customerType: Option[CustomerType]) = authHelper.authHeader(utr, customerType) def
+  * ggAuthHeaderWithNino = authHelper.authHeader(nino, None)
+  *
+  * def baseConfig: Map[String, Any] = Map( "play.filters.csrf.header.bypassHeaders.Csrf-Token" -> "nocheck",
+  * "play.http.router" -> "legacy.Routes", "metrics.enabled" -> false, "metrics.graphite.enabled" -> false,
+  * "auditing.enabled" -> false )
+  *
+  * override lazy val app = new GuiceApplicationBuilder() .configure(baseConfig) .build()
+  *
+  * val returnUrl = "/test/return/url" val returnLinkText = "Continue"
+  *
+  * val encryptedReturnUrl =
+  * URLEncoder.encode(applicatinCrypto.QueryParameterCrypto.encrypt(PlainText(returnUrl)).value, "UTF-8") val
+  * encryptedReturnText =
+  * URLEncoder.encode(applicatinCrypto.QueryParameterCrypto.encrypt(PlainText(returnLinkText)).value, "UTF-8")
+  *
+  * case class PaperlessActivate(taxIdentifiers: TaxIdentifier*) {
+  *
+  * def put( termsAndConditions: Option[String] = None, emailAddress: Option[String] = None, language: Option[String] =
+  * None ) = {
+  *
+  * val queryParamsMap: Map[String, Option[String]] = Map( "returnUrl" -> Some(returnUrl), "returnLinkText" ->
+  * Some(returnLinkText), "termsAndConditions" -> termsAndConditions, "email" -> emailAddress )
+  *
+  * val header = authHelper.authorisedTokenFor(None, taxIdentifiers*).futureValue
+  *
+  * val url = wsUrl(s"/paperless/activate") .withSession( SessionKeys.authToken -> header._1 )(language)
+  * .withQueryStringParameters( queryParamsMap.collect { case (key, Some(value)) => key ->
+  * applicatinCrypto.QueryParameterCrypto.encrypt(PlainText(value)).value }.toSeq* )
+  *
+  * url.put(Json.parse("""{"active":true}""")) } } }
+  */
 
 case class CustomerType(affinityGroup: String, confidenceLevel: Int)

@@ -20,21 +20,19 @@ import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.mvc.AnyContentAsFormUrlEncoded
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{WireMockStubs, WireMockUtil}
+import stubs.{ WireMockStubs, WireMockUtil }
 import uk.gov.hmrc.http.SessionKeys
 
 trait ChoosePaperlessControllerISpecSupport {
-  self: GuiceOneServerPerSuite
-    & WireMockUtil
-    & WireMockStubs =>
+  self: GuiceOneServerPerSuite & WireMockUtil & WireMockStubs =>
 
   protected val authToken: String = "Bearer testToken"
 
   protected val testEmail: String = "test@foo.com"
 
   protected def hostContextQueryString(
-                                        cohort: Option[OptInCohort]
-                                      ): String =
+    cohort: Option[OptInCohort]
+  ): String =
     HostContext.hostContextBinder.unbind(
       "anyValName",
       HostContext(
@@ -45,16 +43,16 @@ trait ChoosePaperlessControllerISpecSupport {
     )
 
   protected def choosePaperlessRequest(
-                                        queryString: String,
-                                        formData: Map[String, String],
-                                        authenticated: Boolean = true
-                                      ): FakeRequest[AnyContentAsFormUrlEncoded] = {
+    queryString: String,
+    formData: Map[String, String],
+    authenticated: Boolean = true
+  ): FakeRequest[AnyContentAsFormUrlEncoded] = {
     val request =
       FakeRequest(POST, s"/paperless/choose?$queryString")
         .withFormUrlEncodedBody(formData.toSeq*)
         .withHeaders(
           "Content-Type" -> "application/x-www-form-urlencoded",
-          "Csrf-Token" -> "nocheck"
+          "Csrf-Token"   -> "nocheck"
         )
 
     if (authenticated) {
@@ -65,24 +63,23 @@ trait ChoosePaperlessControllerISpecSupport {
   }
 
   protected def validOptInForm(
-                                email: String = testEmail
-                              ): Map[String, String] =
+    email: String = testEmail
+  ): Map[String, String] =
     Map(
-      "opt-in" -> "true",
-      "email.main" -> email,
+      "opt-in"        -> "true",
+      "email.main"    -> email,
       "email.confirm" -> email,
       "emailVerified" -> "true",
-      "accept-tc" -> "true"
+      "accept-tc"     -> "true"
     )
 
   protected def validOptOutForm: Map[String, String] =
     Map("opt-in" -> "false")
 
   protected def validReOptInForm(
-                                  email: String = testEmail
-                                ): Map[String, String] =
+    email: String = testEmail
+  ): Map[String, String] =
     validOptInForm(email) ++ Map(
       "emailAlreadyStored" -> "true"
     )
 }
-

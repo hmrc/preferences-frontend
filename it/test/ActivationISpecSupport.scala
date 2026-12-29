@@ -18,10 +18,10 @@ import org.jsoup.Jsoup
 import org.scalatest.matchers.must.Matchers
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
-import play.api.mvc.{AnyContentAsEmpty, Cookie, Result}
+import play.api.mvc.{ AnyContentAsEmpty, Cookie, Result }
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{WireMockStubs, WireMockUtil}
+import stubs.{ WireMockStubs, WireMockUtil }
 import uk.gov.hmrc.crypto.PlainText
 import uk.gov.hmrc.http.SessionKeys
 import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.ApplicationCrypto
@@ -30,11 +30,7 @@ import java.net.URLEncoder
 import scala.concurrent.Future
 
 trait ActivationISpecSupport {
-  self: TestUser
-    & GuiceOneServerPerSuite
-    & WireMockUtil
-    & WireMockStubs
-    & Matchers  =>
+  self: TestUser & GuiceOneServerPerSuite & WireMockUtil & WireMockStubs & Matchers =>
 
   protected def applicationCrypto: ApplicationCrypto =
     app.injector.instanceOf[ApplicationCrypto]
@@ -59,9 +55,9 @@ trait ActivationISpecSupport {
   }
 
   protected def activationRequest(
-                                   extraParams: String = "",
-                                   languageCookie: Option[String] = None
-                                 ): FakeRequest[AnyContentAsEmpty.type] = {
+    extraParams: String = "",
+    languageCookie: Option[String] = None
+  ): FakeRequest[AnyContentAsEmpty.type] = {
     val request =
       FakeRequest(PUT, activationUrl(extraParams))
         .withSession(SessionKeys.authToken -> authToken)
@@ -72,18 +68,18 @@ trait ActivationISpecSupport {
   }
 
   protected def activate(
-                          extraParams: String = "",
-                          languageCookie: Option[String] = None
-                        ): Future[Result] =
+    extraParams: String = "",
+    languageCookie: Option[String] = None
+  ): Future[Result] =
     route(app, activationRequest(extraParams, languageCookie)).get
 
   protected def assertActivationResponse(
-                                          result: Future[Result],
-                                          expectedStatus: Int,
-                                          expectedOptedIn: Option[Boolean] = None,
-                                          expectedVerifiedEmail: Option[Boolean] = None,
-                                          expectedRedirect: Option[String] = None
-                                        ): Unit = {
+    result: Future[Result],
+    expectedStatus: Int,
+    expectedOptedIn: Option[Boolean] = None,
+    expectedVerifiedEmail: Option[Boolean] = None,
+    expectedRedirect: Option[String] = None
+  ): Unit = {
 
     val json = contentAsJson(result)
 
@@ -106,8 +102,8 @@ trait ActivationISpecSupport {
   }
 
   protected def assertVerificationPage(
-                                        verificationToken: String
-                                      ): Unit = {
+    verificationToken: String
+  ): Unit = {
     val request =
       FakeRequest(
         GET,
@@ -126,11 +122,11 @@ trait ActivationISpecSupport {
           "To read your online tax letters, sign in to HMRC services and select &#x27;Messages&#x27;."
         ) and
         include("Continue to your HMRC online account")
-      )
+    )
 
-    Jsoup.parse(body)
+    Jsoup
+      .parse(body)
       .getElementById("link-to-home")
       .toString must include("/account")
   }
 }
-

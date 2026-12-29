@@ -14,35 +14,30 @@
  * limitations under the License.
  */
 
-import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
+import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.test.Helpers.*
-import stubs.{WireMockStubs, WireMockUtil}
+import stubs.{ WireMockStubs, WireMockUtil }
+import uk.gov.hmrc.emailaddress.EmailAddress
 
 class ManagePaperlessPartialISpec
-  extends PlaySpec
-    with TestUser
-    with GuiceOneServerPerSuite
-    with ScalaFutures
-    with IntegrationPatience
-    with WireMockUtil
-    with WireMockStubs
-    with ManagePaperlessPartialISpecSupport {
+    extends PlaySpec with TestUser with GuiceOneServerPerSuite with ScalaFutures with IntegrationPatience
+    with WireMockUtil with WireMockStubs with ManagePaperlessPartialISpecSupport {
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
       .configure(
-        "play.http.router" -> "legacy.Routes",
-        "metrics.enabled" -> false,
-        "auditing.enabled" -> false,
+        "play.http.router"         -> "legacy.Routes",
+        "metrics.enabled"          -> false,
+        "auditing.enabled"         -> false,
         "metrics.graphite.enabled" -> false,
         "play.filters.disabled" -> List(
           "uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCryptoFilter"
         ),
-        "microservice.services.auth.port" -> wireMockServer.port(),
+        "microservice.services.auth.port"        -> wireMockServer.port(),
         "microservice.services.preferences.port" -> wireMockServer.port()
       )
       .build()
@@ -100,7 +95,7 @@ class ManagePaperlessPartialISpec
         "PreferenceResponsePendingEmail.json",
         Map(
           "pendingEmail" -> newEmail,
-          "linkSent" -> todayISO
+          "linkSent"     -> todayISO
         )
       )
 
@@ -125,7 +120,7 @@ class ManagePaperlessPartialISpec
 
       assertContains(
         body,
-        email,
+        EmailAddress(email).obfuscated.value,
         "Online messages, or post when not available"
       )
       assertDoesNotContain(body, "You need to verify")
@@ -139,7 +134,7 @@ class ManagePaperlessPartialISpec
         "PreferenceResponsePendingEmail.json",
         Map(
           "pendingEmail" -> newEmail,
-          "linkSent" -> todayISO
+          "linkSent"     -> todayISO
         )
       )
 
@@ -171,7 +166,7 @@ class ManagePaperlessPartialISpec
 
       val body = assertPageRendered(managePaperlessPage())
 
-      assertContains(body, email, "FAILING", "Fix this")
+      assertContains(body, email, "The email telling you how to do this can't be delivered", "Fix this")
     }
 
     "display sign-up details when the user has opted out" in {

@@ -17,13 +17,13 @@
 import connectors.PreferencesConnector
 import controllers.internal.IPage57
 import org.scalatest.BeforeAndAfterAll
-import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
+import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.test.Helpers.*
-import stubs.{WireMockStubs, WireMockUtil}
+import stubs.{ WireMockStubs, WireMockUtil }
 import uk.gov.hmrc.domain.SaUtr
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
@@ -33,28 +33,22 @@ import java.util.UUID
 import scala.concurrent.ExecutionContext.Implicits.*
 
 class ChoosePaperlessControllerISpec
-  extends PlaySpec
-    with GuiceOneServerPerSuite
-    with ScalaFutures
-    with IntegrationPatience
-    with BeforeAndAfterAll
-    with WireMockUtil
-    with WireMockStubs
-    with ChoosePaperlessControllerISpecSupport {
+    extends PlaySpec with GuiceOneServerPerSuite with ScalaFutures with IntegrationPatience with BeforeAndAfterAll
+    with WireMockUtil with WireMockStubs with ChoosePaperlessControllerISpecSupport {
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
       .configure(
-        "play.filters.csrf.header.bypassHeaders.Csrf-Token" -> "nocheck",
+        "play.filters.csrf.header.bypassHeaders.Csrf-Token"               -> "nocheck",
         "controllers.controllers.internal.ActivationController.needsAuth" -> true,
-        "play.http.router" -> "legacy.Routes",
-        "metrics.enabled" -> false,
-        "auditing.enabled" -> false,
-        "metrics.graphite.enabled" -> false,
+        "play.http.router"                                                -> "legacy.Routes",
+        "metrics.enabled"                                                 -> false,
+        "auditing.enabled"                                                -> false,
+        "metrics.graphite.enabled"                                        -> false,
         "play.filters.disabled" -> List(
           "uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCryptoFilter"
         ),
-        "microservice.services.auth.port" -> wireMockServer.port(),
+        "microservice.services.auth.port"        -> wireMockServer.port(),
         "microservice.services.preferences.port" -> wireMockServer.port()
       )
       .build()
@@ -74,7 +68,7 @@ class ChoosePaperlessControllerISpec
         FileLoader.readAndSubstitute(
           "PreferenceResponseOptedIn.json",
           Map(
-            "email" -> email,
+            "email"        -> email,
             "pendingEmail" -> email
           )
         )

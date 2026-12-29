@@ -16,10 +16,10 @@
 
 import org.scalatest.matchers.must.Matchers
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
-import play.api.mvc.{AnyContentAsEmpty, Result}
+import play.api.mvc.{ AnyContentAsEmpty, Result }
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{WireMockStubs, WireMockUtil}
+import stubs.{ WireMockStubs, WireMockUtil }
 import uk.gov.hmrc.crypto.PlainText
 import uk.gov.hmrc.http.SessionKeys
 import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.ApplicationCrypto
@@ -27,17 +27,12 @@ import util.DateTimeUtils
 
 import java.net.URLEncoder
 import java.time.format.DateTimeFormatter
-import java.time.{LocalDate, ZoneOffset}
-import java.util.{Locale, UUID}
+import java.time.{ LocalDate, ZoneOffset }
+import java.util.{ Locale, UUID }
 import scala.concurrent.Future
 
 trait ManagePaperlessPartialISpecSupport {
-  self: TestUser
-    & GuiceOneServerPerSuite
-    & WireMockUtil
-    & WireMockStubs
-    & Matchers=>
-  
+  self: TestUser & GuiceOneServerPerSuite & WireMockUtil & WireMockStubs & Matchers =>
 
   protected val authToken: String = "Bearer testToken"
 
@@ -52,7 +47,7 @@ trait ManagePaperlessPartialISpecSupport {
 
   protected lazy val todayLong: String =
     longDateFormatter.format(today)
-  
+
   protected lazy val crypto: ApplicationCrypto =
     app.injector.instanceOf[ApplicationCrypto]
 
@@ -74,8 +69,8 @@ trait ManagePaperlessPartialISpecSupport {
   }
 
   protected def managePaperlessRequest(
-                                        authenticated: Boolean = true
-                                      ): FakeRequest[AnyContentAsEmpty.type] = {
+    authenticated: Boolean = true
+  ): FakeRequest[AnyContentAsEmpty.type] = {
     val request = FakeRequest(GET, managePaperlessUrl)
 
     if (authenticated) {
@@ -86,14 +81,14 @@ trait ManagePaperlessPartialISpecSupport {
   }
 
   protected def managePaperlessPage(
-                                     authenticated: Boolean = true
-                                   ): Future[Result] =
+    authenticated: Boolean = true
+  ): Future[Result] =
     route(app, managePaperlessRequest(authenticated)).get
 
   protected def stubPreferences(
-                                 fileName: String,
-                                 substitutions: Map[String, String] = Map.empty
-                               ): Unit =
+    fileName: String,
+    substitutions: Map[String, String] = Map.empty
+  ): Unit =
     stubWithResponse(
       stubForPreferencesWithResponse,
       fileName,

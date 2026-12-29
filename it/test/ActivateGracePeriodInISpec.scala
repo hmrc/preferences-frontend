@@ -15,39 +15,32 @@
  */
 
 import org.scalatest.BeforeAndAfterAll
-import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
+import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.test.Helpers.*
-import stubs.{WireMockStubs, WireMockUtil}
+import stubs.{ WireMockStubs, WireMockUtil }
 
 import java.util.UUID
 
 class ActivateGracePeriodInISpec
-  extends PlaySpec
-    with TestUser
-    with GuiceOneServerPerSuite
-    with ScalaFutures
-    with BeforeAndAfterAll
-    with IntegrationPatience
-    with WireMockUtil
-    with WireMockStubs
-    with ActivationISpecSupport {
+    extends PlaySpec with TestUser with GuiceOneServerPerSuite with ScalaFutures with BeforeAndAfterAll
+    with IntegrationPatience with WireMockUtil with WireMockStubs with ActivationISpecSupport {
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
       .configure(
         "controllers.controllers.internal.ActivationController.needsAuth" -> true,
-        "Test.activation.gracePeriodInMin" -> 10,
-        "play.http.router" -> "legacy.Routes",
-        "metrics.enabled" -> false,
-        "metrics.graphite.enabled" -> false,
+        "Test.activation.gracePeriodInMin"                                -> 10,
+        "play.http.router"                                                -> "legacy.Routes",
+        "metrics.enabled"                                                 -> false,
+        "metrics.graphite.enabled"                                        -> false,
         "play.filters.disabled" -> List(
           "uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCryptoFilter"
         ),
-        "microservice.services.auth.port" -> wireMockServer.port(),
+        "microservice.services.auth.port"        -> wireMockServer.port(),
         "microservice.services.preferences.port" -> wireMockServer.port()
       )
       .build()

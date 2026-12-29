@@ -17,25 +17,21 @@
 import org.jsoup.Jsoup
 import org.scalatest.matchers.must.Matchers
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
-import play.api.mvc.{AnyContentAsEmpty, Result}
+import play.api.mvc.{ AnyContentAsEmpty, Result }
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{WireMockStubs, WireMockUtil}
+import stubs.{ WireMockStubs, WireMockUtil }
 import uk.gov.hmrc.http.SessionKeys
 import util.DateTimeUtils
 import utils.FileLoader
 
 import java.time.format.DateTimeFormatter
-import java.time.{LocalDate, ZoneOffset}
+import java.time.{ LocalDate, ZoneOffset }
 import java.util.UUID
 import scala.concurrent.Future
 
 trait CheckSettingsISpecSupport extends ActivationISpecSupport {
-  self: TestUser
-    & GuiceOneServerPerSuite
-    & WireMockUtil
-    & WireMockStubs
-    & Matchers =>
+  self: TestUser & GuiceOneServerPerSuite & WireMockUtil & WireMockStubs & Matchers =>
 
   protected val todayISO: String =
     DateTimeFormatter.ISO_LOCAL_DATE.format(
@@ -44,73 +40,73 @@ trait CheckSettingsISpecSupport extends ActivationISpecSupport {
 
   protected lazy val testUrl: String = encryptAndEncode("http://some/other/url")
   protected def checkSettingsUrl: String =
-    s"/paperless/check-settings?returnUrl=${testUrl}" + s"&returnLinkText=${encryptAndEncode("Continue")}"
+    s"/paperless/check-settings?returnUrl=$testUrl" + s"&returnLinkText=${encryptAndEncode("Continue")}"
 
   protected def checkSettingsRequest(
-                                    authenticated: Boolean = true
-                                  ): FakeRequest[AnyContentAsEmpty.type] = {
-  val request = FakeRequest(GET, checkSettingsUrl)
+    authenticated: Boolean = true
+  ): FakeRequest[AnyContentAsEmpty.type] = {
+    val request = FakeRequest(GET, checkSettingsUrl)
 
-  if (authenticated) {
-    request.withSession(SessionKeys.authToken -> authToken)
-  } else {
-    request
-  }
+    if (authenticated) {
+      request.withSession(SessionKeys.authToken -> authToken)
+    } else {
+      request
+    }
   }
 
   protected def checkSettings(
-                             authenticated: Boolean = true
-                           ): Future[Result] =
-  route(app, checkSettingsRequest(authenticated)).get
+    authenticated: Boolean = true
+  ): Future[Result] =
+    route(app, checkSettingsRequest(authenticated)).get
 
   protected def stubPreferencesResponse(
-                                       fileName: String,
-                                       substitutions: Map[String, String] = Map.empty
-                                     ): Unit = {
-  val response =
-    if (substitutions.isEmpty) {
-      FileLoader.read(fileName)
-    } else {
-      FileLoader.readAndSubstitute(fileName, substitutions)
-    }
+    fileName: String,
+    substitutions: Map[String, String] = Map.empty
+  ): Unit = {
+    val response =
+      if (substitutions.isEmpty) {
+        FileLoader.read(fileName)
+      } else {
+        FileLoader.readAndSubstitute(fileName, substitutions)
+      }
 
-  stubForPreferencesWithResponse(response)
+    stubForPreferencesWithResponse(response)
   }
 
   protected def randomEmail: String =
-  s"${UUID.randomUUID().toString}@email.com"
+    s"${UUID.randomUUID().toString}@email.com"
 
   protected def assertPageRendered(result: Future[Result]): String = {
-  status(result) mustBe OK
-  contentAsString(result)
+    status(result) mustBe OK
+    contentAsString(result)
   }
 
   protected def assertContains(body: String, values: String*): Unit =
-  values.foreach(value => body must include(value))
+    values.foreach(value => body must include(value))
 
   protected def assertDoesNotContain(body: String, values: String*): Unit =
-  values.foreach(value => body must not include value)
+    values.foreach(value => body must not include value)
 
   protected def assertEmailStatus(
-                                 body: String,
-                                 email: String,
-                                 statusText: String = "UNVERIFIED"
-                               ): Unit =
-  assertContains(body, statusText, email, "Fix this")
+    body: String,
+    email: String,
+    statusText: String = "UNVERIFIED"
+  ): Unit =
+    assertContains(body, statusText, email, "Fix this")
 
   protected def assertPostalCommunication(body: String): Unit =
-  assertContains(body, "Post")
+    assertContains(body, "Post")
 
   protected def assertCheckSettingsPage(body: String): Unit = {
-  val document = Jsoup.parse(body)
+    val document = Jsoup.parse(body)
 
-  document.getElementById("saCheckSettings").text() mustBe "Check your settings"
+    document.getElementById("saCheckSettings").text() mustBe "Check your settings"
 
-  document
-    .getElementsByClass("govuk-summary-list__actions")
-    .first()
-    .getElementsByTag("a")
-    .first()
-    .attr("href") must include("/paperless/choose")
+    document
+      .getElementsByClass("govuk-summary-list__actions")
+      .first()
+      .getElementsByTag("a")
+      .first()
+      .attr("href") must include("/paperless/choose")
   }
 }
