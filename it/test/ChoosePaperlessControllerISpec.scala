@@ -14,20 +14,18 @@
  * limitations under the License.
  */
 
-import connectors.{PreferenceResponse, PreferencesConnector}
+import connectors.PreferencesConnector
 import controllers.internal.IPage57
-import model.HostContext
 import org.scalatest.BeforeAndAfterAll
-import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
+import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
-import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{WireMockStubs, WireMockUtil}
+import stubs.{ WireMockStubs, WireMockUtil }
 import uk.gov.hmrc.domain.SaUtr
-import uk.gov.hmrc.http.{HeaderCarrier, SessionKeys}
+import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
 import utils.FileLoader
 
@@ -36,8 +34,7 @@ import scala.concurrent.ExecutionContext.Implicits.*
 
 class ChoosePaperlessControllerISpec
     extends PlaySpec with GuiceOneServerPerSuite with ScalaFutures with IntegrationPatience with BeforeAndAfterAll
-    with WireMockUtil with WireMockStubs {
-  spec =>
+    with WireMockUtil with WireMockStubs with ChoosePaperlessControllerISpecSupport {
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
@@ -48,49 +45,123 @@ class ChoosePaperlessControllerISpec
         "metrics.enabled"                                                 -> false,
         "auditing.enabled"                                                -> false,
         "metrics.graphite.enabled"                                        -> false,
-        "play.filters.disabled" -> List("uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCryptoFilter"),
+        "play.filters.disabled" -> List(
+          "uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCryptoFilter"
+        ),
         "microservice.services.auth.port"        -> wireMockServer.port(),
         "microservice.services.preferences.port" -> wireMockServer.port()
       )
       .build()
 
-  "submitForm" should {
-    "should create a preference with specified cohort" in {
-      val utr = SaUtr(UUID.randomUUID.toString)
+  "ChoosePaperlessController" should {
+
+    "create a preference with the specified cohort" in {
+      val utr = SaUtr(UUID.randomUUID().toString)
       buildAuthStub(withUtr = Some(utr))
 
-      val queryString = model.HostContext.hostContextBinder
-        .unbind("anyValName", HostContext(returnUrl = "foo&value", returnLinkText = "bar", cohort = Some(IPage57)))
-
-      val email = "test@foo.com"
+      val email = testEmail
+      val queryString = hostContextQueryString(Some(IPage57))
 
       stubForOptIn
+
       val stubResponse =
-        FileLoader.readAndSubstitute("PreferenceResponseOptedIn.json", Map("email" -> email, "pendingEmail" -> email))
+        FileLoader.readAndSubstitute(
+          "PreferenceResponseOptedIn.json",
+          Map(
+            "email"        -> email,
+            "pendingEmail" -> email
+          )
+        )
+
       stubForPreferencesWithResponse(stubResponse)
 
-      val fakeRequest = FakeRequest(POST, s"/paperless/choose?$queryString")
-        .withFormUrlEncodedBody(
-          "opt-in" -> "true",
-          ("email.main", email),
-          ("email.confirm", email),
-          ("emailVerified", "true"),
-          "accept-tc" -> "true"
-        )
-        .withSession(SessionKeys.authToken -> "Bearer testToken")
-        .withHeaders("Content-Type" -> "application/x-www-form-urlencoded")
-        .withHeaders("Csrf-Token" -> "nocheck")
-      implicit val hc: HeaderCarrier = HeaderCarrierConverter.fromRequest(fakeRequest)
+      val request =
+        choosePaperlessRequest(queryString, validOptInForm(email))
 
-      val result = route(app, fakeRequest).get
-      status(result) mustBe 303
+      implicit val hc: HeaderCarrier =
+        HeaderCarrierConverter.fromRequest(request)
 
-      val preferencesConnector = app.injector.instanceOf[PreferencesConnector]
-      val preferencesResponse: Option[PreferenceResponse] =
+      val result = route(app, request).get
+
+      status(result) mustBe SEE_OTHER
+
+      val preferencesConnector =
+        app.injector.instanceOf[PreferencesConnector]
+
+      val preferencesResponse =
         preferencesConnector.getPreferences().futureValue
 
-      preferencesResponse.get.termsAndConditions("generic").majorVersion.get mustBe IPage57.majorVersion
-      preferencesResponse.get.email.get.pendingEmail.get mustBe "test@foo.com"
+      preferencesResponse mustBe defined
+      preferencesResponse.get.termsAndConditions("generic").majorVersion.get mustBe
+        IPage57.majorVersion
+      preferencesResponse.get.email.get.pendingEmail.get mustBe email
+    }
+
+    "return unauthorised when no authentication token is supplied" in {
+      val queryString = hostContextQueryString(Some(IPage57))
+
+      val request =
+        choosePaperlessRequest(
+          queryString,
+          validOptInForm(),
+          authenticated = false
+        )
+
+      val result = route(app, request).get
+
+      status(result) mustBe UNAUTHORIZED
+    }
+
+    "not redirect after submitting an opt-in without an email address" in {
+      val utr = SaUtr(UUID.randomUUID().toString)
+      buildAuthStub(withUtr = Some(utr))
+
+      val formData =
+        validOptInForm() -- Seq("email.main", "email.confirm")
+
+      val request =
+        choosePaperlessRequest(
+          hostContextQueryString(Some(IPage57)),
+          formData
+        )
+
+      val result = route(app, request).get
+
+      status(result) must not be SEE_OTHER
+    }
+
+    "not redirect when terms and conditions have not been accepted" in {
+      val utr = SaUtr(UUID.randomUUID().toString)
+      buildAuthStub(withUtr = Some(utr))
+
+      val formData = validOptInForm() - "accept-tc"
+
+      val request =
+        choosePaperlessRequest(
+          hostContextQueryString(Some(IPage57)),
+          formData
+        )
+
+      val result = route(app, request).get
+
+      status(result) must not be SEE_OTHER
+    }
+
+    "not redirect when no opt-in choice is supplied" in {
+      val utr = SaUtr(UUID.randomUUID().toString)
+      buildAuthStub(withUtr = Some(utr))
+
+      val formData = validOptInForm() - "opt-in"
+
+      val request =
+        choosePaperlessRequest(
+          hostContextQueryString(Some(IPage57)),
+          formData
+        )
+
+      val result = route(app, request).get
+
+      status(result) must not be SEE_OTHER
     }
   }
 }
