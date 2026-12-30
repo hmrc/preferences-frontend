@@ -14,26 +14,33 @@
  * limitations under the License.
  */
 
-import com.github.tomakehurst.wiremock.client.WireMock.{ getRequestedFor, postRequestedFor, putRequestedFor, urlEqualTo }
+import com.github.tomakehurst.wiremock.client.WireMock.{getRequestedFor, postRequestedFor, putRequestedFor, urlEqualTo}
 import org.jsoup.Jsoup
-import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
+import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.mvc.Result
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{ WireMockStubs, WireMockUtil }
+import stubs.{WireMockStubs, WireMockUtil}
 import uk.gov.hmrc.crypto.PlainText
 import uk.gov.hmrc.http.SessionKeys
 import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.ApplicationCrypto
 
 import java.net.URLEncoder
 import java.util.UUID
+import scala.concurrent.Future
 
 class VerificationEmailISpec
-    extends PlaySpec with TestUser with GuiceOneServerPerSuite with ScalaFutures with IntegrationPatience
-    with WireMockUtil with WireMockStubs {
+  extends PlaySpec
+    with TestUser
+    with GuiceOneServerPerSuite
+    with ScalaFutures
+    with IntegrationPatience
+    with WireMockUtil
+    with WireMockStubs {
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
@@ -49,43 +56,99 @@ class VerificationEmailISpec
       )
       .build()
 
-  trait Fixture {
-    self =>
-    val ac = app.injector.instanceOf[ApplicationCrypto]
+  private trait Fixture {
+    protected lazy val applicationCrypto: ApplicationCrypto =
+      app.injector.instanceOf[ApplicationCrypto]
 
-    def encryptAndEncode(ac: ApplicationCrypto, value: String): String =
-      URLEncoder.encode(ac.QueryParameterCrypto.encrypt(PlainText(value)).value, "UTF-8")
+    protected val authToken: String = "Bearer testToken"
 
-    def buildReturnUrlAndLink = {
-      val returnUrl = "http://some/other/url"
-      val returnLinkText = "Continue"
-      (
-        encryptAndEncode(ac, returnUrl),
-        encryptAndEncode(ac, returnLinkText)
+    protected def authenticatedRequest[A](request: FakeRequest[A]): FakeRequest[A] =
+      request.withSession(SessionKeys.authToken -> authToken)
+
+    protected def encryptAndEncode(value: String): String =
+      URLEncoder.encode(
+        applicationCrypto.QueryParameterCrypto.encrypt(PlainText(value)).value,
+        "UTF-8"
       )
+
+    protected def buildReturnUrlAndLink: (String, String) = {
+      val returnUrl      = "http://some/other/url"
+      val returnLinkText = "Continue"
+
+      (encryptAndEncode(returnUrl), encryptAndEncode(returnLinkText))
     }
 
-    def buildUrl: String = {
-      val (returnUrl, text) = buildReturnUrlAndLink
-      s"/paperless/resend-verification-email?returnUrl=$returnUrl&returnLinkText=$text"
+    protected def resendVerificationEmailUrl: String = {
+      val (returnUrl, returnLinkText) = buildReturnUrlAndLink
+      s"/paperless/resend-verification-email?returnUrl=$returnUrl&returnLinkText=$returnLinkText"
+    }
+
+    protected def verificationUrl(token: String): String =
+      s"/sa/print-preferences/verification/$token"
+
+    protected def verifyPreferencesPut(): Unit =
+      wireMockServer.verify(
+        1,
+        putRequestedFor(urlEqualTo("/preferences/email"))
+      )
+
+    protected def assertResponseContains(
+                                          response: Future[Result],
+                                          expectedStatus: Int,
+                                          expectedContent: Seq[String]
+                                        ): String = {
+      status(response) mustBe expectedStatus
+
+      val body = contentAsString(response)
+      expectedContent.foreach(content => body must include(content))
+
+      body
+    }
+
+    protected def assertHomeLink(body: String): Unit = {
+      val homeLink = Option(Jsoup.parse(body).getElementById("link-to-home"))
+
+      homeLink.map(_.attr("href")) mustBe Some("/account")
+    }
+
+    protected def verifyEmailRequest(
+                                      token: String,
+                                      expectedStatus: Int,
+                                      expectedContent: String*
+                                    ): String = {
+      val request = authenticatedRequest(FakeRequest(GET, verificationUrl(token)))
+      val response = route(app, request).get
+
+      val body = assertResponseContains(response, expectedStatus, expectedContent)
+      verifyPreferencesPut()
+
+      body
     }
   }
 
   "Verification email confirmation" should {
 
-    "confirm email has been sent to the users verification email address" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "confirm that an email has been sent to the user's verification email address" in new Fixture {
+      val email = s"${UUID.randomUUID()}@email.com"
 
       buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseOptedIn.json", Map("email" -> email))
+      stubWithResponse(
+        stubForPreferencesWithResponse,
+        "PreferenceResponseOptedIn.json",
+        Map("email" -> email)
+      )
       stubForPreferencesPendingEmail
 
-      val request = FakeRequest(POST, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
+      val request  = authenticatedRequest(FakeRequest(POST, resendVerificationEmailUrl))
       val response = route(app, request).get
 
-      status(response) must be(OK)
-      contentAsString(response) must (
-        include("Verification email sent") and include(s"A new email has been sent to $email")
+      assertResponseContains(
+        response,
+        OK,
+        Seq(
+          "Verification email sent",
+          s"A new email has been sent to $email"
+        )
       )
 
       wireMockServer.verify(1, postRequestedFor(urlEqualTo("/auth/authorise")))
@@ -95,87 +158,70 @@ class VerificationEmailISpec
 
   "Attempt to verify an email" should {
 
-    "display success message if the email link is valid" in new Fixture {
+    "display the success message when the verification link is valid" in new Fixture {
       stubForPreferencesPutEmail(OK, "success")
 
-      val token = UUID.randomUUID().toString
-
-      val request = FakeRequest(GET, s"/sa/print-preferences/verification/$token")
-        .withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(OK)
-      val body = contentAsString(response)
-      body must (
-        include("Email address verified") and
-          include("To read your online tax letters, sign in to HMRC services and select &#x27;Messages&#x27;.") and
-          include("Continue to your HMRC online account")
+      val body = verifyEmailRequest(
+        UUID.randomUUID().toString,
+        OK,
+        "Email address verified",
+        "To read your online tax letters, sign in to HMRC services and select 'Messages'.",
+        "Continue to your HMRC online account"
       )
 
-      Jsoup.parse(body).getElementById("link-to-home").toString() must include("/account")
-
-      wireMockServer.verify(1, putRequestedFor(urlEqualTo("/preferences/email")))
+      assertHomeLink(body)
     }
 
-    "display expiry message if the link has expired" in new Fixture {
+    "display the expiry message when the verification link has expired" in new Fixture {
       stubForPreferencesPutEmail(GONE, "expired_token")
 
-      val token = UUID.randomUUID().toString
-
-      val request = FakeRequest(GET, s"/sa/print-preferences/verification/$token")
-        .withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(OK)
-      val body = contentAsString(response)
-      body must (
-        include("This link has expired") and
-          include("Continue to your HMRC online account") and
-          include("request a new verification link")
+      val body = verifyEmailRequest(
+        UUID.randomUUID().toString,
+        OK,
+        "This link has expired",
+        "Continue to your HMRC online account",
+        "request a new verification link"
       )
 
-      Jsoup.parse(body).getElementById("link-to-home").toString() must include("/account")
-      wireMockServer.verify(1, putRequestedFor(urlEqualTo("/preferences/email")))
+      assertHomeLink(body)
     }
 
-    "display already verified message if the email has been verified already" in {
+    "display the already verified message when the email has already been verified" in new Fixture {
       stubForPreferencesPutEmail(OK, "already_verified")
 
-      val token = UUID.randomUUID().toString
+      val body = verifyEmailRequest(
+        UUID.randomUUID().toString,
+        BAD_REQUEST,
+        "Email address already verified",
+        "You will start getting emails letting you know about your online tax letters.",
+        "Continue to your HMRC online account"
+      )
 
-      val request = FakeRequest(GET, s"/sa/print-preferences/verification/$token")
-        .withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(BAD_REQUEST)
-
-      val body = contentAsString(response)
-      body must
-        (include("Email address already verified") and
-          include("You will start getting emails letting you know about your online tax letters.") and
-          include("Continue to your HMRC online account"))
-
-      Jsoup.parse(body).getElementById("link-to-home").toString() must include("/account")
-      wireMockServer.verify(1, putRequestedFor(urlEqualTo("/preferences/email")))
+      assertHomeLink(body)
     }
 
-    "display expired old email address message if verification link is not valid due to opt out" in {
+    "display the expired old email address message when the user has opted out" in new Fixture {
       stubForPreferencesPutEmail(CONFLICT, "error")
 
-      val token = UUID.randomUUID().toString
+      verifyEmailRequest(
+        UUID.randomUUID().toString,
+        OK,
+        "You've used a link that has now expired",
+        "It may have been sent to an old or alternative email address.",
+        "Please use the link in the latest verification email sent to your specified email address."
+      )
+    }
 
-      val request = FakeRequest(GET, s"/sa/print-preferences/verification/$token")
-        .withSession(SessionKeys.authToken -> "Bearer testToken")
+    "reject a malformed verification token without calling the preferences service" in new Fixture {
+      val request  = authenticatedRequest(FakeRequest(GET, verificationUrl("not-a-valid-token")))
       val response = route(app, request).get
 
-      status(response) must be(OK)
-      val body = contentAsString(response)
-      body must (
-        include("You&#x27;ve used a link that has now expired") and
-          include("It may have been sent to an old or alternative email address.") and
-          include("Please use the link in the latest verification email sent to your specified email address.")
+      status(response) mustBe BAD_REQUEST
+
+      wireMockServer.verify(
+        0,
+        putRequestedFor(urlEqualTo("/preferences/email"))
       )
-      wireMockServer.verify(1, putRequestedFor(urlEqualTo("/preferences/email")))
     }
   }
 }

@@ -326,13 +326,11 @@ trait WireMockStubs {
         )
     )
 
-  def stubForOptIn =
+  def stubForOptIn: StubMapping =
     wireMockServer.stubFor(
       post(urlEqualTo("/preferences/optin"))
         .willReturn(ok())
     )
-
-  // =========
 
   def stubForAuthorisedAndEnrolled(response: String): StubMapping =
     wireMockServer.stubFor(
@@ -355,7 +353,7 @@ trait WireMockStubs {
     withNino: Option[Nino] = None,
     affinityGroup: String = "Organisation",
     confidenceLevel: Int = 200
-  ) = {
+  ): StubMapping = {
     var list = Seq[JsValueWrapper]()
 
     list = withUtr.fold(list)(utr => list :+ Json.obj("key" -> "UTR", "value" -> s"$utr"))

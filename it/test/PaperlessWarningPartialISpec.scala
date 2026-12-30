@@ -14,220 +14,259 @@
  * limitations under the License.
  */
 
-import com.github.tomakehurst.wiremock.client.WireMock.{ getRequestedFor, postRequestedFor, urlEqualTo }
-import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
+import com.github.tomakehurst.wiremock.client.WireMock.{getRequestedFor, postRequestedFor, urlEqualTo}
+import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
+import play.api.mvc.{AnyContentAsEmpty, Result}
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{ WireMockStubs, WireMockUtil }
+import stubs.{WireMockStubs, WireMockUtil}
 import uk.gov.hmrc.crypto.PlainText
 import uk.gov.hmrc.http.SessionKeys
 import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.ApplicationCrypto
 
 import java.net.URLEncoder
 import java.util.UUID
+import scala.concurrent.Future
 
 class PaperlessWarningPartialISpec
-    extends PlaySpec with TestUser with GuiceOneServerPerSuite with ScalaFutures with IntegrationPatience
-    with WireMockUtil with WireMockStubs {
+  extends PlaySpec
+    with TestUser
+    with GuiceOneServerPerSuite
+    with ScalaFutures
+    with IntegrationPatience
+    with WireMockUtil
+    with WireMockStubs {
 
   override def fakeApplication(): Application =
     GuiceApplicationBuilder()
       .configure(
         "controllers.controllers.internal.ActivationController.needsAuth" -> false,
-        "play.http.router"                                                -> "legacy.Routes",
-        "metrics.enabled"                                                 -> false,
-        "auditing.enabled"                                                -> false,
-        "metrics.graphite.enabled"                                        -> false,
-        "play.filters.disabled" -> List("uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCryptoFilter"),
-        "microservice.services.auth.port"        -> wireMockServer.port(),
+        "play.http.router" -> "legacy.Routes",
+        "metrics.enabled" -> false,
+        "auditing.enabled" -> false,
+        "metrics.graphite.enabled" -> false,
+        "play.filters.disabled" -> List(
+          "uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCryptoFilter"
+        ),
+        "microservice.services.auth.port" -> wireMockServer.port(),
         "microservice.services.preferences.port" -> wireMockServer.port()
       )
       .build()
 
   trait Fixture {
-    self =>
-    val ac = app.injector.instanceOf[ApplicationCrypto]
 
-    def encryptAndEncode(ac: ApplicationCrypto, value: String): String =
-      URLEncoder.encode(ac.QueryParameterCrypto.encrypt(PlainText(value)).value, "UTF-8")
+    protected lazy val applicationCrypto: ApplicationCrypto =
+      app.injector.instanceOf[ApplicationCrypto]
 
-    def buildReturnUrlAndLink = {
-      val returnUrl = "http://some/other/url"
-      val returnLinkText = "Continue"
-      (
-        encryptAndEncode(ac, returnUrl),
-        encryptAndEncode(ac, returnLinkText)
+    private def encryptAndEncode(value: String): String =
+      URLEncoder.encode(
+        applicationCrypto.QueryParameterCrypto.encrypt(PlainText(value)).value,
+        "UTF-8"
+      )
+
+    lazy val paperlessWarningUrl: String = {
+      val returnUrl = encryptAndEncode("http://some/other/url")
+      val returnLinkText = encryptAndEncode("Continue")
+
+      s"/paperless/warnings?returnUrl=$returnUrl&returnLinkText=$returnLinkText"
+    }
+
+    def authenticatedRequest: FakeRequest[AnyContentAsEmpty.type] =
+      FakeRequest(GET, paperlessWarningUrl)
+        .withSession(SessionKeys.authToken -> "Bearer testToken")
+
+    def authenticatedResponse(): Future[Result] = {
+      buildAuthStub(withUtr = Some(utr))
+      route(app, authenticatedRequest).get
+    }
+
+    def stubPreferenceFixture(
+                               fixture: String,
+                               properties: Map[String, String] = Map.empty
+                             ): Unit =
+      stubWithResponse(
+        stubForPreferencesWithResponse,
+        fixture,
+        properties
+      )
+
+    def verifyConnectorCalls(): Unit = {
+      wireMockServer.verify(
+        1,
+        postRequestedFor(urlEqualTo("/auth/authorise"))
+      )
+      wireMockServer.verify(
+        1,
+        getRequestedFor(urlEqualTo("/preferences"))
       )
     }
 
-    def buildUrl: String = {
-      val (returnUrl, text) = buildReturnUrlAndLink
-      s"/paperless/warnings?returnUrl=$returnUrl&returnLinkText=$text"
+    def assertWarningDisplayed(
+                                response: Future[Result],
+                                expectedMessage: String
+                              ): Unit = {
+      status(response) mustBe OK
+      contentAsString(response) must include(expectedMessage)
+      header("X-Opted-In-Email", response) mustBe Some("true")
+      verifyConnectorCalls()
+    }
+
+    def assertNoWarning(response: Future[Result]): Unit = {
+      status(response) mustBe OK
+      contentAsString(response) mustBe ""
+      verifyConnectorCalls()
     }
   }
 
-  "Paperless warnings partial " should {
-    "return not authorised when no credentials supplied" in new Fixture {
+  "Paperless warnings partial" should {
+
+    "return unauthorized when no credentials are supplied" in new Fixture {
       stubForUnauthorised
-      val request = FakeRequest(GET, buildUrl)
-      val response = route(app, request).get
-      status(response) must be(UNAUTHORIZED)
+
+      val response =
+        route(app, FakeRequest(GET, paperlessWarningUrl)).get
+
+      status(response) mustBe UNAUTHORIZED
     }
 
-    "be not found if the user has no GetPreferences with utr only" in new Fixture {
+    "return not found when the user has no preferences" in new Fixture {
       buildAuthStub(withUtr = Some(utr))
       stubForPreferencesNotFound
-      val request = FakeRequest(GET, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-      status(response) must be(NOT_FOUND)
-      wireMockServer.verify(1, postRequestedFor(urlEqualTo("/auth/authorise")))
-      wireMockServer.verify(1, getRequestedFor(urlEqualTo("/preferences")))
+
+      val response =
+        route(app, authenticatedRequest).get
+
+      status(response) mustBe NOT_FOUND
+      verifyConnectorCalls()
     }
   }
 
   "Paperless warnings partial for verification pending" should {
 
-    "have a verification warning for the unverified email" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "display a verification warning for an unverified email" in new Fixture {
+      val email = s"${UUID.randomUUID()}@email.com"
 
-      buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseOptedIn.json", Map("email" -> email))
+      stubPreferenceFixture(
+        "PreferenceResponseOptedIn.json",
+        Map("email" -> email)
+      )
 
-      val request = FakeRequest(GET, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
+      val response = authenticatedResponse()
 
-      status(response) must be(OK)
-      contentAsString(response) must include(s"Verify your email address for paperless notifications")
-      wireMockServer.verify(1, postRequestedFor(urlEqualTo("/auth/authorise")))
-      wireMockServer.verify(1, getRequestedFor(urlEqualTo("/preferences")))
+      assertWarningDisplayed(
+        response,
+        "Verify your email address for paperless notifications"
+      )
     }
 
-    "have no warning if user then verifies email" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "have no warning when the user verifies their email" in new Fixture {
+      val email = s"${UUID.randomUUID()}@email.com"
 
-      buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(
-        stubForPreferencesWithResponse,
+      stubPreferenceFixture(
         "PreferenceResponsePaperlessVerifiedEmail.json",
         Map("email" -> email)
       )
 
-      val request = FakeRequest(GET, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
+      val response = authenticatedResponse()
 
-      status(response) must be(OK)
-      contentAsString(response) must be("")
-
-      wireMockServer.verify(1, postRequestedFor(urlEqualTo("/auth/authorise")))
-      wireMockServer.verify(1, getRequestedFor(urlEqualTo("/preferences")))
+      assertNoWarning(response)
+      header("X-Opted-In-Email", response) mustBe Some("true")
     }
 
-    "have no warning if user then opts out" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "have no warning when the user opts out" in new Fixture {
+      stubPreferenceFixture("PreferenceResponseOptedOut.json")
 
-      buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseOptedOut.json")
+      val response = authenticatedResponse()
 
-      val request = FakeRequest(GET, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(OK)
-      contentAsString(response) must be("")
-
-      wireMockServer.verify(1, postRequestedFor(urlEqualTo("/auth/authorise")))
-      wireMockServer.verify(1, getRequestedFor(urlEqualTo("/preferences")))
+      assertNoWarning(response)
+      header("X-Opted-In-Email", response) mustBe Some("false")
     }
 
-    "have verification warning if user then changes email" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "display a verification warning when the user changes their email" in new Fixture {
+      val email = s"${UUID.randomUUID()}@email.com"
 
-      buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseOptedIn.json", Map("email" -> email))
+      stubPreferenceFixture(
+        "PreferenceResponseOptedIn.json",
+        Map("email" -> email)
+      )
 
-      val request = FakeRequest(GET, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
+      val response = authenticatedResponse()
 
-      status(response) must be(OK)
-      contentAsString(response) must include("Verify your email address for paperless notifications")
-
-      wireMockServer.verify(1, postRequestedFor(urlEqualTo("/auth/authorise")))
-      wireMockServer.verify(1, getRequestedFor(urlEqualTo("/preferences")))
+      assertWarningDisplayed(
+        response,
+        "Verify your email address for paperless notifications"
+      )
     }
   }
 
   "Paperless warnings partial for a bounced unverified email address" should {
 
-    "have a bounced warning" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "display a bounced email warning" in new Fixture {
+      val email = s"${UUID.randomUUID()}@email.com"
 
-      buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponsePaperlessBounced.json", Map("email" -> email))
+      stubPreferenceFixture(
+        "PreferenceResponsePaperlessBounced.json",
+        Map("email" -> email)
+      )
 
-      val request = FakeRequest(GET, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
+      val response = authenticatedResponse()
 
-      status(response) must be(OK)
-      contentAsString(response) must include("There&#x27;s a problem with your paperless notification emails")
-
-      wireMockServer.verify(1, postRequestedFor(urlEqualTo("/auth/authorise")))
-      wireMockServer.verify(1, getRequestedFor(urlEqualTo("/preferences")))
+      assertWarningDisplayed(
+        response,
+        "There's a problem with your paperless notification emails"
+      )
     }
 
-    "have inbox full warning if user resends link and their inbox is full" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "display an inbox full warning" in new Fixture {
+      val email = s"${UUID.randomUUID()}@email.com"
 
-      buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseInboxFull.json", Map("email" -> email))
+      stubPreferenceFixture(
+        "PreferenceResponseInboxFull.json",
+        Map("email" -> email)
+      )
 
-      val request = FakeRequest(GET, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
+      val response = authenticatedResponse()
 
-      status(response) must be(OK)
-      contentAsString(response) must include("Your inbox is full")
-
-      wireMockServer.verify(1, postRequestedFor(urlEqualTo("/auth/authorise")))
-      wireMockServer.verify(1, getRequestedFor(urlEqualTo("/preferences")))
+      assertWarningDisplayed(
+        response,
+        "Your inbox is full"
+      )
     }
   }
 
   "Paperless warnings partial for opted out user" should {
 
-    "be empty" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "return an empty response" in new Fixture {
+      stubPreferenceFixture("PreferenceResponseOptedOut.json")
 
-      buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseOptedOut.json")
+      val response = authenticatedResponse()
 
-      val request = FakeRequest(GET, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) must be(OK)
-
-      wireMockServer.verify(1, postRequestedFor(urlEqualTo("/auth/authorise")))
-      wireMockServer.verify(1, getRequestedFor(urlEqualTo("/preferences")))
+      assertNoWarning(response)
+      header("X-Opted-In-Email", response) mustBe Some("false")
     }
   }
 
   "Paperless warnings partial for a bounced verified email address" should {
 
-    "have a bounced warning" in new Fixture {
-      val email = s"${UUID.randomUUID().toString}@email.com"
+    "display a bounced email warning" in new Fixture {
+      val email = s"${UUID.randomUUID()}@email.com"
 
-      buildAuthStub(withUtr = Some(utr))
-      stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponsePaperlessBounced.json", Map("email" -> email))
+      stubPreferenceFixture(
+        "PreferenceResponsePaperlessBounced.json",
+        Map("email" -> email)
+      )
 
-      val request = FakeRequest(GET, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
+      val response = authenticatedResponse()
 
-      status(response) must be(OK)
-      contentAsString(response) must include("There&#x27;s a problem with your paperless notification emails")
-
-      wireMockServer.verify(1, postRequestedFor(urlEqualTo("/auth/authorise")))
-      wireMockServer.verify(1, getRequestedFor(urlEqualTo("/preferences")))
+      assertWarningDisplayed(
+        response,
+        "There's a problem with your paperless notification emails"
+      )
     }
   }
 }
+
