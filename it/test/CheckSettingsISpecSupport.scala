@@ -17,20 +17,23 @@
 import org.jsoup.Jsoup
 import org.scalatest.matchers.must.Matchers
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
-import play.api.mvc.{ AnyContentAsEmpty, Result }
+import play.api.mvc.{AnyContentAsEmpty, Result}
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{ WireMockStubs, WireMockUtil }
+import stubs.{WireMockStubs, WireMockUtil}
+import uk.gov.hmrc.crypto.PlainText
 import uk.gov.hmrc.http.SessionKeys
+import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.ApplicationCrypto
 import util.DateTimeUtils
 import utils.FileLoader
 
+import java.net.URLEncoder
 import java.time.format.DateTimeFormatter
-import java.time.{ LocalDate, ZoneOffset }
+import java.time.{LocalDate, ZoneOffset}
 import java.util.UUID
 import scala.concurrent.Future
 
-trait CheckSettingsISpecSupport extends ActivationISpecSupport {
+trait CheckSettingsISpecSupport {
   self: TestUser & GuiceOneServerPerSuite & WireMockUtil & WireMockStubs & Matchers =>
 
   protected val todayISO: String =
@@ -38,6 +41,15 @@ trait CheckSettingsISpecSupport extends ActivationISpecSupport {
       LocalDate.ofInstant(DateTimeUtils.now, ZoneOffset.UTC)
     )
 
+  protected def applicationCrypto: ApplicationCrypto =
+    app.injector.instanceOf[ApplicationCrypto]
+  
+  protected def encryptAndEncode(value: String): String =
+    URLEncoder.encode(
+      applicationCrypto.QueryParameterCrypto.encrypt(PlainText(value)).value,
+      "UTF-8"
+    )
+    
   protected lazy val testUrl: String = encryptAndEncode("http://some/other/url")
   protected def checkSettingsUrl: String =
     s"/paperless/check-settings?returnUrl=$testUrl" + s"&returnLinkText=${encryptAndEncode("Continue")}"
@@ -48,7 +60,7 @@ trait CheckSettingsISpecSupport extends ActivationISpecSupport {
     val request = FakeRequest(GET, checkSettingsUrl)
 
     if (authenticated) {
-      request.withSession(SessionKeys.authToken -> authToken)
+      request.withSession(SessionKeys.authToken -> "Bearer testToken")
     } else {
       request
     }
