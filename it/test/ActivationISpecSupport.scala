@@ -16,7 +16,6 @@
 
 import org.jsoup.Jsoup
 import org.scalatest.matchers.must.Matchers
-import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.mvc.{ AnyContentAsEmpty, Cookie, Result }
 import play.api.test.FakeRequest
