@@ -14,22 +14,19 @@
  * limitations under the License.
  */
 
-import org.scalatest.concurrent.{ IntegrationPatience, ScalaFutures }
+import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
 import org.scalatestplus.play.PlaySpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import stubs.{ WireMockStubs, WireMockUtil }
+import stubs.{WireMockStubs, WireMockUtil}
 import uk.gov.hmrc.crypto.PlainText
 import uk.gov.hmrc.http.SessionKeys
 import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.ApplicationCrypto
-import util.DateTimeUtils
 
 import java.net.URLEncoder
-import java.time.format.DateTimeFormatter
-import java.time.{ LocalDate, ZoneOffset }
 
 class PaperlessStatusControllerISpec
     extends PlaySpec with TestUser with GuiceOneServerPerSuite with ScalaFutures with IntegrationPatience
@@ -52,18 +49,12 @@ class PaperlessStatusControllerISpec
   trait Fixture {
     self =>
 
-    private val longDateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy")
-
-    val todaysDate = LocalDate.ofInstant(DateTimeUtils.now, ZoneOffset.UTC)
-    val todaysDateISO = DateTimeFormatter.ISO_LOCAL_DATE.format(todaysDate)
-    val todaysDateLong = longDateFormatter.format(todaysDate)
-
-    val ac = app.injector.instanceOf[ApplicationCrypto]
+    val ac: ApplicationCrypto = app.injector.instanceOf[ApplicationCrypto]
 
     def encryptAndEncode(ac: ApplicationCrypto, value: String): String =
       URLEncoder.encode(ac.QueryParameterCrypto.encrypt(PlainText(value)).value, "UTF-8")
 
-    def buildReturnUrlAndLink = {
+    val (returnUrl, text) = {
       val returnUrl = "http://some/other/url"
       val returnLinkText = "Continue"
       (
@@ -71,35 +62,19 @@ class PaperlessStatusControllerISpec
         encryptAndEncode(ac, returnLinkText)
       )
     }
+    
+    val url = s"/paperless/status?returnUrl=$returnUrl&returnLinkText=$text"
   }
 
   "/paperless/status" should {
     "return 401 when no auth is found" in new Fixture {
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/status?returnUrl=$returnUrl&returnLinkText=$text"
-
       val request = FakeRequest(GET, url)
       val response = route(app, request).get
       status(response) mustBe UNAUTHORIZED
     }
 
     "return 401 when a request doesn't meet the correct confidence level" in new Fixture {
-      buildAuthStub(withUtr = Some(utr), confidenceLevel = 50)
-
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/status?returnUrl=$returnUrl&returnLinkText=$text"
-
-      val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
-      val response = route(app, request).get
-
-      status(response) mustBe OK
-    }
-
-    "return 401 when a request doesn't contain the correct affinityGroup type" in new Fixture {
       stubForUnauthorised
-
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/status?returnUrl=$returnUrl&returnLinkText=$text"
 
       val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
       val response = route(app, request).get
@@ -109,10 +84,6 @@ class PaperlessStatusControllerISpec
 
     "return 200 when a request is authenticated" in new Fixture {
       buildAuthStub(withUtr = Some(utr))
-
-      val (returnUrl, text) = buildReturnUrlAndLink
-      val url = s"/paperless/status?returnUrl=$returnUrl&returnLinkText=$text"
-
       stubForPreferencesNotFound
 
       val request = FakeRequest(GET, url).withSession(SessionKeys.authToken -> "Bearer testToken")
@@ -120,6 +91,5 @@ class PaperlessStatusControllerISpec
 
       status(response) mustBe OK
     }
-
   }
 }

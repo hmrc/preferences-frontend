@@ -55,19 +55,14 @@ class VerificationEmailISpec
 
     def encryptAndEncode(ac: ApplicationCrypto, value: String): String =
       URLEncoder.encode(ac.QueryParameterCrypto.encrypt(PlainText(value)).value, "UTF-8")
-
-    def buildReturnUrlAndLink = {
+      
+    val (returnUrl, text) = {
       val returnUrl = "http://some/other/url"
       val returnLinkText = "Continue"
       (
         encryptAndEncode(ac, returnUrl),
         encryptAndEncode(ac, returnLinkText)
       )
-    }
-
-    def buildUrl: String = {
-      val (returnUrl, text) = buildReturnUrlAndLink
-      s"/paperless/resend-verification-email?returnUrl=$returnUrl&returnLinkText=$text"
     }
   }
 
@@ -80,7 +75,8 @@ class VerificationEmailISpec
       stubWithResponse(stubForPreferencesWithResponse, "PreferenceResponseOptedIn.json", Map("email" -> email))
       stubForPreferencesPendingEmail
 
-      val request = FakeRequest(POST, buildUrl).withSession(SessionKeys.authToken -> "Bearer testToken")
+      val request = FakeRequest(POST, s"/paperless/resend-verification-email?returnUrl=$returnUrl&returnLinkText=$text")
+        .withSession(SessionKeys.authToken -> "Bearer testToken")
       val response = route(app, request).get
 
       status(response) must be(OK)
@@ -112,7 +108,7 @@ class VerificationEmailISpec
           include("Continue to your HMRC online account")
       )
 
-      Jsoup.parse(body).getElementById("link-to-home").toString() must include("/account")
+      Jsoup.parse(body).getElementById("link-to-home").toString must include("/account")
 
       wireMockServer.verify(1, putRequestedFor(urlEqualTo("/preferences/email")))
     }
@@ -134,7 +130,7 @@ class VerificationEmailISpec
           include("request a new verification link")
       )
 
-      Jsoup.parse(body).getElementById("link-to-home").toString() must include("/account")
+      Jsoup.parse(body).getElementById("link-to-home").toString must include("/account")
       wireMockServer.verify(1, putRequestedFor(urlEqualTo("/preferences/email")))
     }
 
@@ -155,7 +151,7 @@ class VerificationEmailISpec
           include("You will start getting emails letting you know about your online tax letters.") and
           include("Continue to your HMRC online account"))
 
-      Jsoup.parse(body).getElementById("link-to-home").toString() must include("/account")
+      Jsoup.parse(body).getElementById("link-to-home").toString must include("/account")
       wireMockServer.verify(1, putRequestedFor(urlEqualTo("/preferences/email")))
     }
 
